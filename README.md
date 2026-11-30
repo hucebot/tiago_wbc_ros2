@@ -418,14 +418,6 @@ it needs a reference every tick, set it in `WbcController.step()` and give the
 controller a setter (like `set_base_twist`) that `wbc_node` calls from a topic.
 `benchmark/bench_qp.py --robot <key>` shows what it costs per tick.
 
-### Known issue
-
-TIAGo++'s `default` home pose has `arm_*_4_joint = 2.35`, beyond the padded
-joint limit of 2.287 rad (the limit minus the 2.5 % margin). So homing on
-TIAGo++ ends by its 2.5 s timeout, with about 0.07 rad of residual. The tests
-mark it as an expected failure (strict), so they flag it once the pose or the
-margin is fixed.
-
 ## Real robot
 
 The solver, the cartesian interface and RViz run on **your PC** (Docker or pixi).

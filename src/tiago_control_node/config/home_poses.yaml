@@ -57,6 +57,7 @@ pro:
 dual:
   default:
     torso: [0.21]
-    arm_left:  [0.08, 1.04, 1.01, 2.35, 1.11, 0.12, 1.11]
-    arm_right: [0.08, 1.04, 1.01, 2.35, 1.11, 0.12, 1.11]
+    # arm_*_4 was 2.35, beyond the solver's padded limit (2.287), so homing never got there
+    arm_left:  [0.08, 1.04, 1.01, 2.28, 1.11, 0.12, 1.11]
+    arm_right: [0.08, 1.04, 1.01, 2.28, 1.11, 0.12, 1.11]
     head: [0.0, 0.0]

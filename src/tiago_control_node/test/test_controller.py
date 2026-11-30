@@ -53,16 +53,7 @@ def test_hold_does_not_drift(make_controller, robot):
         assert np.linalg.norm(ee_pos(ctrl, s) - start[s]) < 1e-3, s
 
 
-KNOWN_BAD_HOME = pytest.mark.xfail(
-    reason="dual 'default' home pose has arm_*_4_joint=2.35 beyond the padded limit 2.287, "
-    "so homing ends by timeout (see test_home_poses_inside_padded_limits)",
-    strict=True,
-)
-
-
-@pytest.mark.parametrize(
-    "robot", [pytest.param(r, marks=KNOWN_BAD_HOME) if r == "dual" else r for r in ROBOTS]
-)
+@pytest.mark.parametrize("robot", ROBOTS)
 def test_homing_returns_home_and_signals_done(make_controller, robot):
     from conftest import home_q
 

@@ -70,16 +70,11 @@ def test_stack_builds_and_solves(model_for, robot):
 
 
 def _home_pose_cases():
-    cases = []
-    for robot in ROBOTS:
-        for pose in load_home_poses(robot):
-            marks = []
-            if (robot, pose) == ("dual", "default"):
-                marks = [
-                    pytest.mark.xfail(reason="arm_*_4_joint=2.35 > padded limit 2.287", strict=True)
-                ]
-            cases.append(pytest.param(robot, pose, marks=marks, id=f"{robot}-{pose}"))
-    return cases
+    return [
+        pytest.param(robot, pose, id=f"{robot}-{pose}")
+        for robot in ROBOTS
+        for pose in load_home_poses(robot)
+    ]
 
 
 @pytest.mark.parametrize("robot,pose", _home_pose_cases())
