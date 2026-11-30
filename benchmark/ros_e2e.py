@@ -21,8 +21,8 @@ from opensot_model_interface import pyxbot2_interface as xbi
 from rclpy.node import Node
 from scipy.spatial.transform import Rotation as R
 from sensor_msgs.msg import JointState
+from tiago_control_node.robots import load_profile
 
-FRAMES = {"left": "gripper_left_grasping_link", "right": "gripper_right_grasping_link"}
 WAYPOINTS = [  # (dx, dy_left, dz, yaw_deg); right arm mirrors dy and yaw
     (0.15, 0.00, 0.00, 0),
     (0.15, 0.10, 0.10, 20),
@@ -35,14 +35,16 @@ HOLD_S = 4.0
 
 
 class Driver(Node):
-    def __init__(self, urdf, ns):
+    def __init__(self, profile, ns):
         super().__init__("e2e_driver")
-        self.model = xbi.ModelInterface2(urdf)
+        self.profile = profile
+        self.frames = {"left": profile.frames.left, "right": profile.frames.right}
+        self.model = xbi.ModelInterface2(profile.load_urdf())
         self.q = None
         self.stamps = []
         self.pub = {
             s: self.create_publisher(PoseStamped, f"/{ns}/cartesian_interface/{s}/target_pose", 10)
-            for s in FRAMES
+            for s in ("left", "right")
         }
         self.create_subscription(JointState, "/opensot/joint_states", self._js, 50)
         self.names = None
@@ -74,12 +76,12 @@ class Driver(Node):
     def ee(self, side):
         self.model.setJointPosition(self.q)
         self.model.update()
-        T = self.model.getPose(FRAMES[side], "base_link")
+        T = self.model.getPose(self.frames[side], self.profile.frames.arm_task_base)
         return np.array(T.translation), np.array(T.linear)
 
     def send(self, side, p, Rm):
         m = PoseStamped()
-        m.header.frame_id = "base_link"
+        m.header.frame_id = self.profile.frames.arm_task_base
         m.header.stamp = self.get_clock().now().to_msg()
         m.pose.position.x, m.pose.position.y, m.pose.position.z = map(float, p)
         x, y, z, w = R.from_matrix(Rm).as_quat()
@@ -98,21 +100,22 @@ def spin_for(node, sec, cb=None):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--urdf", required=True)
-    ap.add_argument("--ns", default="tiago_pro")
+    ap.add_argument("--robot", default="pro", help="robot profile (config/robots.yaml)")
+    ap.add_argument("--ns", default=None, help="app namespace (default: the profile's)")
     ap.add_argument("--label", default="pip")
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
 
     rclpy.init()
-    node = Driver(open(a.urdf).read(), a.ns)
+    profile = load_profile(a.robot)
+    node = Driver(profile, a.ns or profile.namespace)
     t0 = time.perf_counter()
     while node.q is None:
         rclpy.spin_once(node, timeout_sec=0.1)
         if time.perf_counter() - t0 > 60:
             raise SystemExit("no /opensot/joint_states after 60 s -- is the node up?")
     spin_for(node, 2.0)  # settle
-    home = {s: node.ee(s) for s in FRAMES}
+    home = {s: node.ee(s) for s in ("left", "right")}
     node.stamps.clear()
 
     log = {"t": [], "err_l": [], "err_r": [], "wp": []}
@@ -130,13 +133,16 @@ def main():
         conv = {"left": None, "right": None}
 
         def tick(tgt=tgt, t_wp=t_wp, conv=conv, k=k):
-            for s in FRAMES:  # stream at ~100 Hz like the RViz marker / cartesian_interface
+            for s in (
+                "left",
+                "right",
+            ):  # stream at ~100 Hz like the RViz marker / cartesian_interface
                 node.send(s, *tgt[s])
             now = time.perf_counter()
             if node.q is None:
                 return
-            e = {s: float(np.linalg.norm(node.ee(s)[0] - tgt[s][0])) for s in FRAMES}
-            for s in FRAMES:
+            e = {s: float(np.linalg.norm(node.ee(s)[0] - tgt[s][0])) for s in ("left", "right")}
+            for s in ("left", "right"):
                 if conv[s] is None and e[s] < 0.01:
                     conv[s] = now - t_wp
             log["t"].append(now - t_start)
@@ -163,6 +169,7 @@ def main():
     st = np.diff(np.sort(np.array(node.stamps))) * 1e3
     res = dict(
         label=a.label,
+        robot=a.robot,
         loop_period_ms=dict(
             n=int(st.size),
             median=float(np.median(st)),

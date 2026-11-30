@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
-"""OpenSoT QP benchmark for the TIAGo Pro whole-body controller.
+"""OpenSoT QP benchmark for the whole-body controller (any robot in robots.yaml).
 
-Rebuilds *exactly* the stack of ``tiago_pro_opensot_node.setup_opensot_stack``
-(same tasks, gains, constraints, collision pairs, env links, eps) without ROS,
-then drives it with scripted target poses and times every phase of the control
-tick:
+Builds the controller's own stack (``tiago_control_node.wbc_stack.build_stack``
+with the robot profile and the node's params.yaml gains), drives it with
+scripted target poses without ROS, and times every phase of the control tick:
 
     model   : model.setJointPosition(q) + model.update()
     refs    : python-side reference updates (Cartesian targets, gaze, base twist)
@@ -13,11 +12,13 @@ tick:
     integ   : model.sum(q, dq)
     total   : all of the above
 
-Works with both OpenSoT distributions (pip wheels / cmake source build).
-
 Each scenario starts from the same home configuration with a freshly built
 model + stack + solver, so runs are deterministic and comparable tick by tick
-across builds (the joint trajectory is stored for an equivalence check).
+(the joint trajectory is stored for an equivalence check). Needs the package
+importable (pixi run / a built workspace).
+
+The pip-vs-source comparison of benchmark/README.md used the standalone version
+of this script at commit 2e425bc (it also ran on the cmake build's module names).
 """
 
 import argparse
@@ -35,77 +36,36 @@ from scipy.spatial.transform import Rotation as R
 
 T_IMPORT0 = time.perf_counter()
 import pyopensot as pysot  # noqa: E402
-from pyopensot.constraints.velocity import JointLimits, VelocityLimits  # noqa: E402
-from pyopensot.tasks.velocity import Cartesian, Gaze, Manipulability, Postural  # noqa: E402
+from opensot_model_interface import pyaffine3, pyxbot2_collision  # noqa: E402
+from opensot_model_interface import pyxbot2_interface as xbi  # noqa: E402
+from tiago_control_node.robots import load_profile, profiles_path  # noqa: E402
+from tiago_control_node.utils import load_home_poses, q_index_map  # noqa: E402
+from tiago_control_node.wbc_stack import Gains, build_stack  # noqa: E402
 
-try:  # pip wheels
-    from opensot_model_interface import pyaffine3, pyxbot2_collision  # noqa: E402
-    from opensot_model_interface import pyxbot2_interface as xbi  # noqa: E402
-    from pyopensot.pyopensot_collision.constraints.velocity import CollisionAvoidance  # noqa: E402
-
-    DIST = "pip"
-except ImportError:  # cmake / source build
-    from pyopensot_collision.constraints.velocity import CollisionAvoidance  # noqa: E402
-    from xbot2_interface import pyaffine3, pyxbot2_collision  # noqa: E402
-    from xbot2_interface import pyxbot2_interface as xbi  # noqa: E402
-
-    DIST = "source"
 T_IMPORT = time.perf_counter() - T_IMPORT0
-
-# ----------------------------------------------------------------------------
-# Node configuration (tiago_pro_opensot_node defaults + config/params.yaml)
-# ----------------------------------------------------------------------------
+DIST = "pip"
 DT = 0.01
-EPS_REGULARISATION = 1e10
-L_LEFT = L_RIGHT = 0.1
-L_POSTURAL = 0.08
-L_BASE = 0.1
-L_GAZE = 0.3
-FRAME_L, FRAME_R = "gripper_left_grasping_link", "gripper_right_grasping_link"
-FRAME_BASE, FRAME_WORLD, FRAME_CAM = "base_link", "world", "head_front_camera_link"
-ARM_BASE = "base_link"
-
-ENV_LINKS = (
-    [f"arm_left_{i}_link" for i in range(1, 8)]
-    + [f"arm_right_{i}_link" for i in range(1, 8)]
-    + [
-        f"gripper_{side}_{part}"
-        for side in ("left", "right")
-        for part in (
-            "base_link",
-            "base_finger_left_link",
-            "base_finger_right_link",
-            "fingertip_left_link",
-            "fingertip_right_link",
-            "inner_finger_left_link",
-            "inner_finger_right_link",
-            "outer_finger_left_link",
-            "outer_finger_right_link",
-        )
-    ]
-)
-
 PHASES = ("model", "refs", "stack", "solve", "integ", "total")
+PROFILE = None  # set in main()
+GAINS = None
 
 
-def q_index_map(model):
-    idx, out = 7, {}
-    for name in model.getJointNames():
-        if name == "reference":
-            continue
-        out[name] = idx
-        idx += 2 if "wheel" in name else 1
-    return out
-
-
-def v_index_map(model):
-    idx, out = 6, {}
-    for name in model.getJointNames():
-        if name == "reference":
-            continue
-        out[name] = idx
-        idx += 1
-    return out
+def node_gains(profile):
+    """Gains as the node gets them: params.yaml section of the profile's node name."""
+    path = os.path.join(os.path.dirname(profiles_path()), "params.yaml")
+    with open(path) as f:
+        params = (
+            (yaml.safe_load(f) or {}).get(f"/**/{profile.node_name}", {}).get("ros__parameters", {})
+        )
+    lam = params.get("lambdas", {})
+    d = Gains()
+    return Gains(
+        gripper_left=lam.get("gripper_left", d.gripper_left),
+        gripper_right=lam.get("gripper_right", d.gripper_right),
+        postural=lam.get("postural", d.postural),
+        base=lam.get("base", d.base),
+        gaze=lam.get("gaze", profile.gaze_lambda),
+    )
 
 
 def home_q(model, home):
@@ -113,67 +73,17 @@ def home_q(model, home):
     q[3:7] = [0.0, 0.0, 0.0, 1.0]
     jmap = {"torso_lift_joint": home["torso"][0]}
     for i, v in enumerate(home["arm_left"]):
-        jmap[f"arm_left_{i+1}_joint"] = v
+        jmap[f"arm_left_{i + 1}_joint"] = v
     for i, v in enumerate(home["arm_right"]):
-        jmap[f"arm_right_{i+1}_joint"] = v
+        jmap[f"arm_right_{i + 1}_joint"] = v
     for i, v in enumerate(home["head"]):
-        jmap[f"head_{i+1}_joint"] = v
+        jmap[f"head_{i + 1}_joint"] = v
     for name, idx in q_index_map(model).items():
         if "wheel" in name:
             q[idx], q[idx + 1] = 1.0, 0.0  # (cos, sin) of 0 rad
         elif name in jmap:
             q[idx] = jmap[name]
     return q
-
-
-def build_stack(model, urdf, pairs_json, backend):
-    """Mirror of tiago_pro_opensot_node.setup_opensot_stack (gaze enabled)."""
-    g_left = Cartesian("gripper_left_marker", model, FRAME_L, ARM_BASE)
-    g_left.setLambda(L_LEFT)
-    g_right = Cartesian("gripper_right_marker", model, FRAME_R, ARM_BASE)
-    g_right.setLambda(L_RIGHT)
-    base = Cartesian("Cartesian_Base", model, FRAME_BASE, FRAME_WORLD)
-    base.rotateToLocal(True)
-    base.setLambda(0.0)
-
-    postural = Postural(model)
-    postural.setLambda(L_POSTURAL)
-    q_homing = Postural(model)
-    q_homing.setWeight(0.0)
-
-    manip_left = Manipulability(model, g_left)
-    manip_right = Manipulability(model, g_right)
-    gaze = Gaze("Gaze", model, FRAME_BASE, FRAME_CAM)
-
-    qmin, qmax = model.getJointLimits()
-    qmax_p, qmin_p = np.copy(qmax), np.copy(qmin)
-    for name, idx in v_index_map(model).items():
-        if ("arm_left" in name or "arm_right" in name) and idx < len(qmax):
-            rng = qmax[idx] - qmin[idx]
-            qmax_p[idx] = qmax[idx] - rng * 0.025
-            qmin_p[idx] = qmin[idx] + rng * 0.025
-    qlims = JointLimits(model, qmax_p, qmin_p)
-    dqlims = VelocityLimits(model, model.getVelocityLimits(), DT)
-    base_con = Cartesian("Base_Con", model, FRAME_BASE, FRAME_WORLD)
-    base_con.setLambda(L_BASE)
-
-    ca = CollisionAvoidance(model, max_pairs=1000, collision_urdf=urdf)
-    ca.setCollisionList({tuple(sorted(p)) for p in pairs_json["collision_list"]})
-    ca.setLinksVsEnvironment(set(ENV_LINKS))
-    ca.setDetectionThreshold(0.5)
-
-    top = g_left + g_right + base % [0, 1, 5] + q_homing + gaze
-    stack = (
-        (top / (postural[6:] + 0.005 * manip_left + 0.005 * manip_right))
-        << qlims
-        << dqlims
-        << ca
-        << base_con % [2, 3, 4]
-    )
-    be = getattr(pysot.solver_back_ends, backend)
-    solver = pysot.iHQP(stack, eps_regularisation=EPS_REGULARISATION, be_solver=be)
-    tasks = dict(left=g_left, right=g_right, base=base, gaze=gaze, postural=postural)
-    return solver, stack, tasks, ca
 
 
 # ----------------------------------------------------------------------------
@@ -268,8 +178,9 @@ SCENARIOS = {
 
 def add_obstacle(ca, model):
     """Thin wall 30 cm in front of the grippers' home position (world frame)."""
-    pl = model.getPose(FRAME_L, FRAME_WORLD).translation
-    pr = model.getPose(FRAME_R, FRAME_WORLD).translation
+    fr = PROFILE.frames
+    pl = model.getPose(fr.left, fr.world).translation
+    pr = model.getPose(fr.right, fr.world).translation
     c = 0.5 * (np.asarray(pl) + np.asarray(pr))
     box = pyxbot2_collision.shape.Box()
     box.size = np.array([0.05, 1.0, 0.8])
@@ -287,17 +198,21 @@ def set_cart_ref(task, p, Rm):
     task.setReference(ref, np.zeros(6))
 
 
-def run_scenario(name, urdf, pairs, home, backend, paced, scale=1.0):
+def run_scenario(name, urdf, home, backend, paced, scale=1.0):
     fn, n = SCENARIOS[name]
     n = max(40, int(round(n * scale)))
+    fr = PROFILE.frames
+    FRAME_L, FRAME_R, FRAME_BASE, ARM_BASE = fr.left, fr.right, fr.base, fr.arm_task_base
     t0 = time.perf_counter()
     model = xbi.ModelInterface2(urdf)
     q = home_q(model, home)
     model.setJointPosition(q)
     model.update()
     t1 = time.perf_counter()
-    solver, stack, tasks, ca = build_stack(model, urdf, pairs, backend)
-    if name == "obstacle":
+    wbc = build_stack(model, PROFILE, GAINS, DT, urdf, backend=backend)
+    solver, stack, tasks, ca = wbc.solver, wbc.stack, wbc.tasks, wbc.collision
+    gaze = tasks.get("gaze")
+    if name == "obstacle" and ca is not None:
         add_obstacle(ca, model)
     t2 = time.perf_counter()
 
@@ -328,16 +243,18 @@ def run_scenario(name, urdf, pairs, home, backend, paced, scale=1.0):
         ns["model"][k] = b - a
 
         a = pc()
-        tasks["gaze"].setGaze(model.getPose(FRAME_R, FRAME_BASE))
+        if gaze is not None:
+            gaze.setGaze(model.getPose(FRAME_R, FRAME_BASE))
         for tgt, task, frame in ((tl, tasks["left"], FRAME_L), (tr, tasks["right"], FRAME_R)):
             if tgt is None:  # node's _hold_cartesian
                 cur = model.getPose(frame, ARM_BASE)
                 set_cart_ref(task, cur.translation, cur.linear)
             else:
                 set_cart_ref(task, tgt[0], tgt[1])
-        gd = tasks["gaze"].getTaskSize()
-        tasks["gaze"].setLambda(L_GAZE)
-        tasks["gaze"].setWeight(np.eye(gd))
+        if gaze is not None:
+            gd = gaze.getTaskSize()
+            gaze.setLambda(GAINS.gaze)
+            gaze.setWeight(np.eye(gd))
         tasks["base"].setVelocityLocalReference(
             np.array([tw[0] * DT, tw[1] * DT, 0, 0, 0, tw[2] * DT]).reshape(6, 1)
         )
@@ -366,7 +283,7 @@ def run_scenario(name, urdf, pairs, home, backend, paced, scale=1.0):
 
         # --- not timed: diagnostics ---
         w0 = pc()
-        wp = ca.getOrderedWitnessPointVector()  # the node publishes these every tick
+        wp = ca.getOrderedWitnessPointVector() if ca is not None else []  # node publishes these
         witness_ns[k] = pc() - w0
         if len(wp):
             min_dist[k] = min(np.linalg.norm(np.asarray(pa) - np.asarray(pb)) for pa, pb in wp)
@@ -418,9 +335,7 @@ def main():
     ap = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
-    ap.add_argument("--urdf", required=True)
-    ap.add_argument("--pairs", required=True, help="tiago_pro_capsules_collision_pairs.json")
-    ap.add_argument("--home", required=True, help="config/home_poses.yaml")
+    ap.add_argument("--robot", default="pro", help="robot profile (config/robots.yaml)")
     ap.add_argument("--backend", default="qpOASES")
     ap.add_argument("--scenarios", default=",".join(SCENARIOS))
     ap.add_argument("--paced", action="store_true", help="sleep to 100 Hz like the node")
@@ -435,23 +350,25 @@ def main():
     ap.add_argument("--out", required=True, help="output .npz")
     args = ap.parse_args()
 
-    urdf = open(args.urdf).read()
-    pairs = json.load(open(args.pairs))
-    home = yaml.safe_load(open(args.home))["pro"]["home"]
+    global PROFILE, GAINS
+    PROFILE = load_profile(args.robot)
+    GAINS = node_gains(PROFILE)
+    urdf = PROFILE.load_urdf()
+    home = load_home_poses(PROFILE.name)[PROFILE.home]
 
     # Warm-up (page in the .so's, allocate) -- discarded.
-    run_scenario("hold", urdf, pairs, home, args.backend, paced=False, scale=min(1.0, args.scale))
+    run_scenario("hold", urdf, home, args.backend, paced=False, scale=min(1.0, args.scale))
 
     gc.collect()
     gc.disable()
     res = {}
     for sc in args.scenarios.split(","):
-        res[sc] = run_scenario(sc, urdf, pairs, home, args.backend, args.paced, args.scale)
+        res[sc] = run_scenario(sc, urdf, home, args.backend, args.paced, args.scale)
         r = res[sc]
         tot = r["phases"]["total"][10:] * 1e-3
         sol = r["phases"]["solve"][10:] * 1e-3
         print(
-            f"[{DIST:6s} {args.backend:10s} rep{args.rep}] {sc:15s} n={r['n']:5d} "
+            f"[{DIST:6s} {PROFILE.name:4s} {args.backend:10s} rep{args.rep}] {sc:15s} n={r['n']:5d} "
             f"total med={np.median(tot):7.1f}us p99={np.percentile(tot, 99):7.1f}us | "
             f"solve med={np.median(sol):7.1f}us | fails={r['fails']}",
             flush=True,
@@ -470,7 +387,8 @@ def main():
         cpu_affinity=sorted(os.sched_getaffinity(0)),
         loadavg=os.getloadavg(),
         urdf_md5=hashlib.md5(urdf.encode()).hexdigest(),
-        pairs_md5=hashlib.md5(open(args.pairs, "rb").read()).hexdigest(),
+        robot=PROFILE.name,
+        gains=GAINS.__dict__,
         argv=sys.argv,
     )
     flat = {"meta": np.array(json.dumps(meta))}

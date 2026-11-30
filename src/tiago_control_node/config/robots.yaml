@@ -1,0 +1,135 @@
+# Robot profiles: everything robot-specific in one place. The solver
+# (wbc_node), the cartesian interface and the launch file all read this file;
+# pick a profile with `robot_model:=<key>`.
+#
+# Add a robot: copy a block, adjust it, and add a section with the same key to
+# home_poses.yaml (`home` below names the start-up fallback pose).
+# Tunables (gains, dt, gaze on/off) live in params.yaml, keyed by `node_name`.
+
+pro:
+  description: TIAGo Pro
+  node_name: tiago_pro_opensot_control   # params.yaml section + ROS node name
+  namespace: tiago_pro                   # default namespace of the app nodes
+  config_package: tiago_dual_cartesio_config
+  capsule_urdf: capsules/urdf/tiago_pro_capsules.urdf
+  frames:
+    left: gripper_left_grasping_link
+    right: gripper_right_grasping_link
+    base: base_link
+    world: world
+    camera: head_front_camera_link
+    arm_task_base: base_link             # frame the arm Cartesian targets are expressed in
+  holonomic: true                        # omni base: can strafe
+  gaze:
+    enabled: true
+    locked_at_start: false
+    lambda: 1.0                          # default; params.yaml overrides (lambdas.gaze)
+  collision:
+    pairs_json: capsules/urdf/tiago_pro_capsules_collision_pairs.json
+    fallback_pairs: []                   # used if pairs_json is missing
+    required: true                       # fail at start-up if the collision model can't be built
+    max_pairs: 1000
+    detection_threshold: 0.5             # m; null = OpenSoT default
+    # Links checked against external obstacles (null = all links).
+    env_links: [
+      arm_left_1_link, arm_left_2_link, arm_left_3_link, arm_left_4_link,
+      arm_left_5_link, arm_left_6_link, arm_left_7_link,
+      arm_right_1_link, arm_right_2_link, arm_right_3_link, arm_right_4_link,
+      arm_right_5_link, arm_right_6_link, arm_right_7_link,
+      gripper_left_base_link, gripper_left_base_finger_left_link,
+      gripper_left_base_finger_right_link, gripper_left_fingertip_left_link,
+      gripper_left_fingertip_right_link, gripper_left_inner_finger_left_link,
+      gripper_left_inner_finger_right_link, gripper_left_outer_finger_left_link,
+      gripper_left_outer_finger_right_link,
+      gripper_right_base_link, gripper_right_base_finger_left_link,
+      gripper_right_base_finger_right_link, gripper_right_fingertip_left_link,
+      gripper_right_fingertip_right_link, gripper_right_inner_finger_left_link,
+      gripper_right_inner_finger_right_link, gripper_right_outer_finger_left_link,
+      gripper_right_outer_finger_right_link,
+    ]
+  joint_limits:
+    margin: 0.025                        # fraction of the range trimmed off each padded joint
+    padded: [arm_left, arm_right]        # joint-name substrings
+  home: home                             # home_poses.yaml entry used when no robot state arrives
+  controllers: [arm_left_controller, arm_right_controller, head_controller, torso_controller]
+  grippers:
+    joints: ["gripper_{side}_finger_joint"]
+    open: 0.0
+    closed: 0.8
+
+dual:
+  description: TIAGo++ (dual-arm TIAGo)
+  node_name: tiago_opensot_control
+  namespace: tiago
+  config_package: tiago_dual_cartesio_config
+  capsule_urdf: capsules/urdf/tiago_dual_capsules.urdf
+  frames:
+    left: gripper_left_grasping_frame
+    right: gripper_right_grasping_frame
+    base: base_link
+    world: world
+    camera: head_front_camera_link
+    arm_task_base: base_link
+  holonomic: false                       # differential drive: no sideways motion
+  gaze:
+    enabled: false
+    locked_at_start: true
+    lambda: 1.0
+  collision:
+    pairs_json: capsules/urdf/tiago_dual_capsules_collision_pairs.json
+    required: false                      # run without collision avoidance rather than not at all
+    max_pairs: 1000
+    detection_threshold: null
+    env_links: null
+    # Hand-kept TIAGo++ list, used because the config package ships no pairs JSON for it.
+    fallback_pairs: [
+      [arm_left_3_link, base_link], [arm_left_5_link, base_link],
+      [gripper_left_left_finger_link, base_link], [gripper_left_right_finger_link, base_link],
+      [gripper_left_link, base_link],
+      [arm_left_3_link, head_2_link], [arm_left_5_link, head_2_link],
+      [gripper_left_left_finger_link, head_2_link], [gripper_left_right_finger_link, head_2_link],
+      [gripper_left_link, head_2_link],
+      [arm_left_3_link, torso_lift_link], [arm_left_5_link, torso_lift_link],
+      [gripper_left_left_finger_link, torso_lift_link],
+      [gripper_left_right_finger_link, torso_lift_link], [gripper_left_link, torso_lift_link],
+      [arm_right_3_link, base_link], [arm_right_5_link, base_link],
+      [gripper_right_left_finger_link, base_link], [gripper_right_right_finger_link, base_link],
+      [gripper_right_link, base_link],
+      [arm_right_3_link, head_2_link], [arm_right_5_link, head_2_link],
+      [gripper_right_left_finger_link, head_2_link], [gripper_right_right_finger_link, head_2_link],
+      [gripper_right_link, head_2_link],
+      [arm_right_3_link, torso_lift_link], [arm_right_5_link, torso_lift_link],
+      [gripper_right_left_finger_link, torso_lift_link],
+      [gripper_right_right_finger_link, torso_lift_link], [gripper_right_link, torso_lift_link],
+      [gripper_right_left_finger_link, gripper_left_left_finger_link],
+      [gripper_right_left_finger_link, gripper_left_right_finger_link],
+      [gripper_right_right_finger_link, gripper_left_left_finger_link],
+      [gripper_right_right_finger_link, gripper_left_right_finger_link],
+      [gripper_right_left_finger_link, gripper_left_link],
+      [gripper_right_right_finger_link, gripper_left_link],
+      [gripper_left_left_finger_link, gripper_right_link],
+      [gripper_left_right_finger_link, gripper_right_link],
+      [gripper_left_link, gripper_right_link],
+      [gripper_left_link, arm_right_5_link], [gripper_right_link, arm_left_5_link],
+      [arm_left_5_link, arm_right_5_link], [arm_left_5_link, arm_right_4_link],
+      [arm_left_4_link, arm_right_5_link],
+      [gripper_left_link, arm_right_4_link], [gripper_right_link, arm_left_4_link],
+      [torso_fixed_column_link, gripper_right_left_finger_link],
+      [torso_fixed_column_link, gripper_right_right_finger_link],
+      [torso_fixed_column_link, gripper_right_link], [torso_fixed_column_link, arm_right_6_link],
+      [torso_fixed_column_link, arm_right_5_link], [torso_fixed_column_link, arm_right_4_link],
+      [torso_fixed_column_link, arm_right_3_link],
+      [torso_fixed_column_link, gripper_left_right_finger_link],
+      [torso_fixed_column_link, gripper_left_link], [torso_fixed_column_link, arm_left_6_link],
+      [torso_fixed_column_link, arm_left_5_link], [torso_fixed_column_link, arm_left_4_link],
+      [torso_fixed_column_link, arm_left_3_link],
+    ]
+  joint_limits:
+    margin: 0.025
+    padded: [arm_left, arm_right]
+  home: default
+  controllers: [arm_left_controller, arm_right_controller, head_controller, torso_controller]
+  grippers:
+    joints: ["gripper_{side}_left_finger_joint", "gripper_{side}_right_finger_joint"]
+    open: 0.0
+    closed: 0.08

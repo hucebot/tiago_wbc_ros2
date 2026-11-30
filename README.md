@@ -139,7 +139,7 @@ runs `colcon build` + `colcon test` on every push / PR.
 
 | node | namespace | role |
 |------|-----------|------|
-| `tiago_pro_opensot_node` / `tiago_opensot_node` | `<namespace>` | the OpenSoT QP control loop (selected by `robot_model`) |
+| `wbc_node` (named after the profile, e.g. `tiago_pro_opensot_control`) | `<namespace>` | the OpenSoT QP control loop for the selected `robot_model` |
 | `cartesian_interface_node` | `<namespace>` | teleop **multiplexer** + homing coordinator (see below) |
 | `robot_state_publisher` ×2 | global | real-robot TF and the `opensot/`-prefixed solver TF |
 | `rviz2`, `static_transform_publisher` | global | visualization + `opensot/world` anchor |
@@ -153,7 +153,7 @@ runs `colcon build` + `colcon test` on every push / PR.
                 │  /<ns>/cartesian_interface/{left,right}/target_pose
                 │  /<ns>/cartesian_interface/base/target_twist
                 ▼
-      <robot>_opensot_node              ── OpenSoT hierarchical QP @ 100 Hz
+      wbc_node                          ── OpenSoT hierarchical QP @ 100 Hz
                 │
                 ├─► /opensot/joint_states            ─► robot bridge + opensot RSP
                 ├─► /opensot/base_velocity_command   ─► robot base
@@ -277,24 +277,35 @@ The robot must list this PC as a peer too (its own CycloneDDS file;
 Other knobs: `ROBOT_MODEL` (`pro`/`dual`, for `make deploy`), `TAG` (image tag) and
 `DEV_IMAGE` (for `make dev`).
 
+### Robot profiles — [`config/robots.yaml`](src/tiago_control_node/config/robots.yaml)
+
+Everything robot-specific in one block per robot (`pro`, `dual`), read by the
+solver, the cartesian interface and the launch file:
+- the node name and default namespace;
+- the capsule URDF and the collision setup (pairs JSON or fallback list,
+  links checked against obstacles, detection threshold);
+- the task frames;
+- `holonomic` (TIAGo++ is a differential drive, so its base never moves sideways);
+- gaze defaults, joint-limit padding, the start-up home pose, controller names
+  and gripper joints.
+
+`robot_model:=<key>` picks the block.
+
 ### Solver / interface tuning — [`config/params.yaml`](src/tiago_control_node/config/params.yaml)
 
-One section per node, keyed `/**/<node_name>:` — the `/**` is a namespace wildcard
-so the file matches whatever `namespace:=` the launch pushes the nodes into.
-Values are seeded from the in-code defaults, so editing is safe and
-self-contained.
+One section per node, keyed `/**/<node_name>:` (the profile's `node_name`); the
+`/**` is a namespace wildcard so the file matches whatever `namespace:=` the
+launch uses.
 
 | key | node | what it does |
 |-----|------|--------------|
-| `control_dt` | both solvers | control loop period, seconds (`0.01` = 100 Hz) |
-| `lambdas.{gripper_left,gripper_right,postural,base}` | both solvers | task proportional gains — higher = stiffer/faster tracking |
-| `frames.{world,base_link,left_gripper,right_gripper,camera}` | both solvers | TF frames the tasks act on (pro uses `..._grasping_link`, dual `..._grasping_frame`) |
-| `base_frames.{right_arm_task,left_arm_task,base_task}` | both solvers | reference frame each Cartesian task is expressed in |
-| `enable_gaze` | dual only | turn on the head gaze task (off by default; needs a valid `frames.camera`) |
+| `control_dt` | solver | control loop period, seconds (`0.01` = 100 Hz) |
+| `lambdas.{gripper_left,gripper_right,postural,base,gaze}` | solver | task proportional gains — higher = stiffer/faster tracking |
+| `enable_gaze` | solver | build the head gaze task (default from the profile: Pro on, TIAGo++ off) |
 | `joy.scale_linear`, `joy.scale_angular` | `cartesian_interface_node` | joystick → base velocity scaling |
 
-Applied automatically via `bringup.launch.py` (`--params-file`). Live-tweak a
-running node with `ros2 param set /<ns>/<node> <key> <value>`.
+Applied automatically via `bringup.launch.py`. Live-tweak a running node with
+`ros2 param set /<ns>/<node> <key> <value>`.
 
 ### Namespace — `namespace:=` launch arg
 
@@ -329,11 +340,60 @@ head 2, torso 1) and rebuilding so the file lands in the package share dir.
 
 The capsule URDF and the self-collision pair list come from the
 `tiago_dual_cartesio_config` package
-(`capsules/urdf/tiago_{pro,dual}_capsules.urdf` and `..._collision_pairs.json`).
-The dual node falls back to `collision_list` in `utils.py` if the JSON isn't
-present.
+(`capsules/urdf/tiago_{pro,dual}_capsules.urdf` and `..._collision_pairs.json`),
+as named in the robot profile. TIAGo++ has no pairs JSON there, so it uses the
+`fallback_pairs` list in `robots.yaml`.
 
 ---
+
+## Extending it
+
+### Code map
+
+| module | what's in it | ROS? |
+|---|---|---|
+| [`robots.py`](src/tiago_control_node/tiago_control_node/robots.py) | `RobotProfile` / `load_profile()` for `robots.yaml` | no |
+| [`wbc_stack.py`](src/tiago_control_node/tiago_control_node/wbc_stack.py) | `build_stack()`: tasks, constraints, priorities, solver | no |
+| [`wbc_controller.py`](src/tiago_control_node/tiago_control_node/wbc_controller.py) | `WbcController.step()`: one control tick (targets, homing, gaze, base twist, solve) | no |
+| [`obstacles.py`](src/tiago_control_node/tiago_control_node/obstacles.py) | external obstacles: Marker → collision shape | no |
+| [`wbc_node.py`](src/tiago_control_node/tiago_control_node/wbc_node.py) | the ROS node: topics ↔ controller | yes |
+| [`cartesian_interface_node.py`](src/tiago_control_node/tiago_control_node/cartesian_interface_node.py) | teleop multiplexer, markers, homing services | yes |
+
+Only `wbc_node` and `cartesian_interface_node` touch ROS. The rest runs in plain
+Python (`pixi run python`), so the tests and the benchmark build exactly the
+stack the robot runs.
+
+### Add a robot
+
+1. Copy a block in `config/robots.yaml` under a new key and adjust it: the
+   config package and capsule URDF, the frames, `holonomic`, the collision setup,
+   the controllers and grippers.
+2. Add a section with the same key to `config/home_poses.yaml`, including the
+   pose named by `home`.
+3. Add a `/**/<node_name>:` section to `config/params.yaml` if the default gains
+   don't fit.
+4. `pixi run test` (or `colcon test`). `test_stack.py` checks the profile
+   against the URDF: frames, collision-pair links, obstacle links, and home
+   poses inside the padded joint limits. `test_controller.py` checks that the
+   robot reaches targets, holds still, homes and gazes.
+5. `ros2 launch tiago_control_node bringup.launch.py robot_model:=<key>`.
+
+### Add a task
+
+Create it in `build_stack()` ([wbc_stack.py](src/tiago_control_node/tiago_control_node/wbc_stack.py)),
+put it in the stack expression at the priority you want (`+` adds to a level,
+`/` starts a lower level, `<<` adds a constraint), and expose it in `tasks`. If
+it needs a reference every tick, set it in `WbcController.step()` and give the
+controller a setter (like `set_base_twist`) that `wbc_node` calls from a topic.
+`benchmark/bench_qp.py --robot <key>` shows what it costs per tick.
+
+### Known issue
+
+TIAGo++'s `default` home pose has `arm_*_4_joint = 2.35`, beyond the padded
+joint limit of 2.287 rad (the limit minus the 2.5 % margin). So homing on
+TIAGo++ ends by its 2.5 s timeout, with about 0.07 rad of residual. The tests
+mark it as an expected failure (strict), so they flag it once the pose or the
+margin is fixed.
 
 ## Real robot
 
