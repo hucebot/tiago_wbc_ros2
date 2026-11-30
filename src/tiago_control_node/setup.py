@@ -17,6 +17,11 @@ setup(
         (os.path.join("share", package_name, "rviz"), glob("rviz/*.rviz")),
     ],
     install_requires=["setuptools"],
+    # Makes `colcon test` use pytest; without it colcon falls back to unittest and
+    # silently runs 0 of our (pytest-style) tests. tests_require for the older
+    # setuptools in the Docker image, extras_require["test"] for newer ones (pixi).
+    tests_require=["pytest"],
+    extras_require={"test": ["pytest"]},
     zip_safe=True,
     maintainer="Dionis Totsila",
     maintainer_email="dionis.totsila@inria.fr",
@@ -24,10 +29,17 @@ setup(
     license="BSD-3-Clause",
     entry_points={
         "console_scripts": [
-            "tiago_opensot_node = tiago_control_node.tiago_opensot_node:main",
+            # one whole-body controller for every robot in config/robots.yaml
+            "wbc_node = tiago_control_node.wbc_node:main",
+            # kept names: same node, robot fixed
+            "tiago_pro_opensot_node = tiago_control_node.wbc_node:main_pro",
+            "tiago_opensot_node = tiago_control_node.wbc_node:main_dual",
             "cartesian_interface_node = tiago_control_node.cartesian_interface_node:main",
-            "tiago_pro_opensot_node = tiago_control_node.tiago_pro_opensot_node:main",
             "dummy_obstacles = tiago_control_node.dummy_obstacles:main",
+            # robot side: WBC output -> ros2_control controllers (runs on the robot)
+            "ros_control_bridge = tiago_control_node.ros_control_bridge:main",
+            # stand-in for the robot's controllers (sim_robot.launch.py)
+            "fake_robot = tiago_control_node.fake_robot:main",
         ],
     },
 )

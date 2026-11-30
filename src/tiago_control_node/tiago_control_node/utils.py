@@ -1,39 +1,54 @@
+"""Small shared helpers (no ROS imports): q / v index maps, home poses, solver eps."""
+
 import os
-from dataclasses import dataclass
-
-from visualization_msgs.msg import Marker
-
-
-@dataclass
-class ObstacleData:
-    marker: Marker
-    status: str  # "PENDING_ADD", "ACTIVE", "PENDING_DELETE"
 
 
 def load_home_poses(robot_model: str) -> dict:
-    """Return the named home poses for ``robot_model`` ("pro" or "dual").
+    """Named home poses for a robot profile key (e.g. "pro", "dual").
 
-    Reads ``config/home_poses.yaml`` from the installed package share directory.
-    Each top value is ``{torso, arm_left, arm_right, head}``. Raises RuntimeError
-    if the file or the robot's section is missing.
+    Reads ``config/home_poses.yaml`` (installed share dir, or the source tree when
+    the package is not installed). Each value is ``{torso, arm_left, arm_right,
+    head}``. Raises RuntimeError if the file or the robot's section is missing.
     """
     import yaml
-    from ament_index_python.packages import get_package_share_directory
 
-    path = os.path.join(
-        get_package_share_directory("tiago_control_node"), "config", "home_poses.yaml"
-    )
+    path = None
+    try:
+        from ament_index_python.packages import get_package_share_directory
+
+        path = os.path.join(
+            get_package_share_directory("tiago_control_node"), "config", "home_poses.yaml"
+        )
+    except Exception:  # noqa: BLE001 - not installed
+        pass
+    if path is None or not os.path.exists(path):
+        path = os.path.join(
+            os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "config", "home_poses.yaml"
+        )
     try:
         with open(path) as f:
             data = yaml.safe_load(f) or {}
     except OSError as e:
         raise RuntimeError(f"Could not read home poses at {path}: {e}") from e
 
-    key = "pro" if robot_model == "pro" else "dual"
-    poses = data.get(key)
+    poses = data.get(robot_model)
     if not poses:
-        raise RuntimeError(f"home_poses.yaml has no '{key}' section ({path})")
+        raise RuntimeError(f"home_poses.yaml has no '{robot_model}' section ({path})")
     return poses
+
+
+def home_joint_map(config: dict) -> dict:
+    """home_poses.yaml entry ({torso, arm_left, arm_right, head}) -> {joint name: angle}."""
+    jnt = {}
+    for i, v in enumerate(config.get("arm_left", [])):
+        jnt[f"arm_left_{i + 1}_joint"] = v
+    for i, v in enumerate(config.get("arm_right", [])):
+        jnt[f"arm_right_{i + 1}_joint"] = v
+    if "torso" in config:
+        jnt["torso_lift_joint"] = config["torso"][0]
+    for i, v in enumerate(config.get("head", [])):
+        jnt[f"head_{i + 1}_joint"] = v
+    return jnt
 
 
 # Tikhonov regularisation for the iHQP solver. Large on purpose: keeps the
@@ -72,71 +87,3 @@ def v_index_map(model) -> dict:
         out[name] = idx
         idx += 1
     return out
-
-
-collision_list = {
-    ("arm_left_3_link", "base_link"),
-    ("arm_left_5_link", "base_link"),
-    ("gripper_left_left_finger_link", "base_link"),
-    ("gripper_left_right_finger_link", "base_link"),
-    ("gripper_left_link", "base_link"),
-    ("arm_left_3_link", "head_2_link"),
-    ("arm_left_5_link", "head_2_link"),
-    ("gripper_left_left_finger_link", "head_2_link"),
-    ("gripper_left_right_finger_link", "head_2_link"),
-    ("gripper_left_link", "head_2_link"),
-    ("arm_left_3_link", "torso_lift_link"),
-    ("arm_left_5_link", "torso_lift_link"),
-    ("gripper_left_left_finger_link", "torso_lift_link"),
-    ("gripper_left_right_finger_link", "torso_lift_link"),
-    ("gripper_left_link", "torso_lift_link"),
-    ("arm_right_3_link", "base_link"),
-    ("arm_right_5_link", "base_link"),
-    ("gripper_right_left_finger_link", "base_link"),
-    ("gripper_right_right_finger_link", "base_link"),
-    ("gripper_right_link", "base_link"),
-    ("arm_right_3_link", "head_2_link"),
-    ("arm_right_5_link", "head_2_link"),
-    ("gripper_right_left_finger_link", "head_2_link"),
-    ("gripper_right_right_finger_link", "head_2_link"),
-    ("gripper_right_link", "head_2_link"),
-    ("arm_right_3_link", "torso_lift_link"),
-    ("arm_right_5_link", "torso_lift_link"),
-    ("gripper_right_left_finger_link", "torso_lift_link"),
-    ("gripper_right_right_finger_link", "torso_lift_link"),
-    ("gripper_right_link", "torso_lift_link"),
-    ("gripper_right_left_finger_link", "gripper_left_left_finger_link"),
-    ("gripper_right_left_finger_link", "gripper_left_right_finger_link"),
-    ("gripper_right_right_finger_link", "gripper_left_left_finger_link"),
-    ("gripper_right_right_finger_link", "gripper_left_right_finger_link"),
-    ("gripper_right_left_finger_link", "gripper_left_link"),
-    ("gripper_right_right_finger_link", "gripper_left_link"),
-    ("gripper_left_left_finger_link", "gripper_right_link"),
-    ("gripper_left_right_finger_link", "gripper_right_link"),
-    ("gripper_left_link", "gripper_right_link"),
-    ("gripper_left_link", "arm_right_5_link"),
-    ("gripper_right_link", "arm_left_5_link"),
-    ("arm_left_5_link", "arm_right_5_link"),
-    ("arm_left_5_link", "arm_right_4_link"),
-    ("arm_left_4_link", "arm_right_5_link"),
-    ("gripper_left_link", "arm_right_4_link"),
-    ("gripper_left_link", "arm_right_5_link"),
-    ("gripper_right_link", "arm_left_4_link"),
-    ("gripper_right_link", "arm_left_5_link"),
-    ("torso_fixed_column_link", "gripper_right_left_finger_link"),
-    ("torso_fixed_column_link", "gripper_right_right_finger_link"),
-    ("torso_fixed_column_link", "gripper_right_link"),
-    ("torso_fixed_column_link", "arm_right_6_link"),
-    ("torso_fixed_column_link", "arm_right_5_link"),
-    ("torso_fixed_column_link", "arm_right_4_link"),
-    ("torso_fixed_column_link", "arm_right_3_link"),
-    ("torso_fixed_column_link", "gripper_left_right_finger_link"),
-    ("torso_fixed_column_link", "gripper_left_right_finger_link"),
-    ("torso_fixed_column_link", "gripper_left_link"),
-    ("torso_fixed_column_link", "arm_left_6_link"),
-    ("torso_fixed_column_link", "arm_left_5_link"),
-    ("torso_fixed_column_link", "arm_left_4_link"),
-    ("torso_fixed_column_link", "arm_left_3_link"),
-}
-
-# Named home poses moved to config/home_poses.yaml -- use load_home_poses().

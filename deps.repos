@@ -1,0 +1,58 @@
+# Source dependencies that are not on apt / RoboStack, pinned for reproducibility.
+# Used by both install paths:
+#   Docker: .ci/Dockerfile     (vcs import into /home/ros2_ws/src)
+#   pixi:   pixi run deps      (vcs import into deps/src)
+#
+# Only a few packages of these repos are built (robot descriptions/meshes + the
+# capsule URDFs): see WBC_DEP_PACKAGES in .ci/Dockerfile and pixi.toml.
+# To bump: replace a `version` with the new commit (git ls-remote <url> <branch>).
+repositories:
+  tiago_dual_cartesio_config:   # capsule URDFs + collision pairs used by the solver
+    type: git
+    url: https://github.com/hucebot/tiago_dual_cartesio_config.git
+    version: 448ef42d627402e8c82eeab2e6493847eb434b47   # ros2
+  # --- TIAGo Pro meshes ---
+  tiago_pro_robot:
+    type: git
+    url: https://github.com/pal-robotics/tiago_pro_robot.git
+    version: b2fbaa3d0c8ea4dd01aed9ed6e2c8c172945fb09   # humble-devel
+  tiago_pro_head_robot:
+    type: git
+    url: https://github.com/pal-robotics/tiago_pro_head_robot.git
+    version: fe6c976eb7a5ece1b449ca2afb268f9bfcb48e11   # humble-devel
+  omni_base_robot:
+    type: git
+    url: https://github.com/pal-robotics/omni_base_robot.git
+    # 2.17.0: the last release before "Support Mujoco" (5144242) renamed meshes
+    # (*_mirror / *_reverted -> *_reflected). tiago_pro_capsules.urdf still uses the
+    # old names, so a newer commit loses the Pro antenna + 2 wheels in RViz.
+    version: 925c034064c6823cf3d23f959b4b56f2f100d2af
+  pal_sea_arm:
+    type: git
+    url: https://github.com/pal-robotics/pal_sea_arm.git
+    version: 47558dd9cb16b7783a83b8d57acbefb4811facbd   # humble-devel
+  pal_pro_gripper:
+    type: git
+    url: https://github.com/pal-robotics/pal_pro_gripper.git
+    version: 5c27e306a582090e45238fe22e7a479b0daade77   # humble-devel
+  pal_urdf_utils:
+    type: git
+    url: https://github.com/pal-robotics/pal_urdf_utils.git
+    version: f5871001173e140b48d7a41debf04cc76babf1d2   # humble-devel
+  # --- TIAGo++ (dual) meshes ---
+  tiago_robot:
+    type: git
+    url: https://github.com/pal-robotics/tiago_robot.git
+    version: 734095ca1844d989c50033833b90c44f6a9264b1   # humble-devel
+  tiago_dual_robot:
+    type: git
+    url: https://github.com/pal-robotics/tiago_dual_robot.git
+    version: 687f44ed20fa35e7c6124b0cf3961b4f4aeb576d   # humble-devel
+  pmb2_robot:
+    type: git
+    url: https://github.com/pal-robotics/pmb2_robot.git
+    version: e6584136f15356b8f4944c25d70fb8689e3355af   # humble-devel
+  pal_gripper:
+    type: git
+    url: https://github.com/pal-robotics/pal_gripper.git
+    version: b6352e3ee7e509bde9aaf2f9cbd861529ae8498a   # humble-devel

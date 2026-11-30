@@ -26,6 +26,7 @@ from visualization_msgs.msg import (
     Marker,
 )
 
+from tiago_control_node.robots import load_profile
 from tiago_control_node.utils import load_home_poses
 
 try:
@@ -75,26 +76,18 @@ class CartesianInterface(Node):
         else:
             self.get_logger().info(f"URDF received successfully for {self.model_type}!")
 
-        self.home_configs = load_home_poses("pro" if self.model_type == "pro" else "dual")
-
-        if self.model_type == "pro":
-            self.frames = {
-                "right": "gripper_right_grasping_link",
-                "left": "gripper_left_grasping_link",
-                "base_right": "base_link",
-                "base_left": "base_link",
-            }
-            self.gripper_open_pos = 0.0
-            self.gripper_closed_pos = 0.8
-        else:
-            self.frames = {
-                "right": "gripper_right_grasping_frame",
-                "left": "gripper_left_grasping_frame",
-                "base_right": "base_link",
-                "base_left": "base_link",
-            }
-            self.gripper_open_pos = 0.0
-            self.gripper_closed_pos = 0.08
+        # Robot-specific frames / grippers come from config/robots.yaml.
+        self.profile = load_profile(self.model_type)
+        self.home_configs = load_home_poses(self.profile.name)
+        fr = self.profile.frames
+        self.frames = {
+            "right": fr.right,
+            "left": fr.left,
+            "base_right": fr.arm_task_base,
+            "base_left": fr.arm_task_base,
+        }
+        self.gripper_open_pos = self.profile.gripper_open
+        self.gripper_closed_pos = self.profile.gripper_closed
 
         # --- URDF Parsing for Marker Meshes ---
         self.robot_urdf = None
@@ -401,21 +394,11 @@ class CartesianInterface(Node):
     def _send_gripper(self, side: str, pos: float) -> None:
         pub = self.pub_gripper_left if side == "left" else self.pub_gripper_right
         traj = JointTrajectory()
-        if self.model_type == "dual":
-            traj.joint_names = [
-                f"gripper_{side}_left_finger_joint",
-                f"gripper_{side}_right_finger_joint",
-            ]
-            p = JointTrajectoryPoint()
-            p.positions = [pos, pos]
-            p.time_from_start = Duration(sec=0, nanosec=int(2e8))
-            traj.points = [p]
-        else:
-            traj.joint_names = [f"gripper_{side}_finger_joint"]
-            p = JointTrajectoryPoint()
-            p.positions = [pos]
-            p.time_from_start = Duration(sec=0, nanosec=int(2e8))
-            traj.points = [p]
+        traj.joint_names = self.profile.gripper_joint_names(side)
+        p = JointTrajectoryPoint()
+        p.positions = [pos] * len(traj.joint_names)
+        p.time_from_start = Duration(sec=0, nanosec=int(2e8))
+        traj.points = [p]
         pub.publish(traj)
 
     def _wait_for_tf(self) -> None:
