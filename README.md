@@ -428,12 +428,66 @@ margin is fixed.
 
 ## Real robot
 
-1. Put `ROBOT_IP` (and `ROS_DOMAIN_ID` if it isn't 2) in `.env`, or pass them on
-   the command line (see [Configuration](#configuration)).
-2. `make tiago-pro-robot` / `make tiago-robot` (or `pixi run pro-robot` / `dual-robot`).
+The solver, the cartesian interface and RViz run on **your PC** (Docker or pixi).
+Only `ros_control_bridge` runs **on the robot**, next to its controllers, so the
+F/T emergency stop stays local. PC and robot talk over CycloneDDS on
+`ROS_DOMAIN_ID` (2 by default).
 
-The solver publishes joint targets on `/opensot/joint_states` for the robot's
-control bridge. Full hardware bring-up notes are still to come.
+```
+ PC: make tiago-pro-robot                              robot: ros_control_bridge
+   cartesian_interface -> wbc_node --/opensot/joint_states----------> arm/head/torso controllers
+                                   --/opensot/base_velocity_command-> mobile_base_controller
+                          RViz <---/joint_states, /tf---------------- robot
+```
+
+Try the whole chain without hardware first: `make sim-robot`.
+
+### One-time setup
+
+1. `cp .env.template .env` and set `ROBOT_IP` (and `ROBOT_USER`, `ROS_DOMAIN_ID`
+   if they differ from `pal` / `2`).
+2. Passwordless ssh to the robot: `ssh-copy-id $ROBOT_USER@$ROBOT_IP`.
+3. Make sure the robot knows this PC. With multicast off, the robot's CycloneDDS
+   config must list the PC's address as a `<Peer>` (`configs/tiago_cyclonedds.xml`
+   shows the robot side). `make robot-check` tells you if it's missing.
+
+### Each session
+
+```bash
+make robot-deploy      # copy the bridge to the robot (again after you change it)
+make robot-check       # preflight: ROS env, domain ID, controllers active, base topic, DDS peer
+make tiago-pro-robot   # PC: solver + RViz connected to the robot (make tiago-robot for TIAGo++)
+make robot-start       # robot: start the bridge in tmux, with sending OFF
+```
+
+Then, in order:
+1. **Check RViz.** The solver's ghost (`opensot/` TF) should sit on the real robot.
+   It synced to `/joint_states` at start-up.
+2. **Enable sending:**
+   `ros2 service call /ros_control_bridge/send_commands std_srvs/srv/SetBool "{data: true}"`.
+   The bridge starts forwarding once every commanded joint is within 0.3 rad of
+   the real one (jump guard); its log says so (`make robot-logs`).
+3. **Small marker move.** Drag a gripper marker a few centimetres.
+4. **Slow base twist.** Joystick or `cartesian_interface/base/target_twist`.
+   The bridge picks the base topic and type itself; `make robot-check` shows which.
+5. **Test the stops.**
+   `ros2 topic pub --once /ros_control_bridge/emergency std_msgs/msg/Bool "{data: true}"`
+   stops sending, deactivates the controllers and zeroes the base.
+   `ros2 topic pub --once /ros_control_bridge/restart std_msgs/msg/Bool "{data: true}"`
+   brings them back: the controllers are re-activated, the solver re-syncs, and
+   then sending resumes.
+
+`make robot-stop` stops the bridge (it zeroes the base on exit). To keep the
+base out of it, start the solver with `publish_base_velocity:=false`.
+
+Without the scripts: copy
+`src/tiago_control_node/tiago_control_node/ros_control_bridge.py`, plus
+`deploy/run_bridge.sh` and a `bridge.env` if you want them, to the robot, then
+run `python3 ros_control_bridge.py --ros-args -p robot_model:=pro` in a shell
+with the robot's ROS sourced (on PAL robots `/opt/pal/<distro>/setup.bash`). If
+ssh isn't possible, the bridge can also run on the PC:
+`ros2 run tiago_control_node ros_control_bridge`. That loses the local F/T stop
+if the network drops.
 
 ---
 
@@ -444,6 +498,7 @@ control bridge. Full hardware bring-up notes are still to come.
 configs/                 CycloneDDS profiles
 deps.repos               pinned source deps (robot descriptions, capsule URDFs)
 benchmark/               QP timing benchmark (pip vs source build), see benchmark/README.md
+deploy/                  robot deployment: deploy_robot.sh (PC side), run_bridge.sh + robot_check.sh (robot side)
 external/                submodule: mujoco_menagerie (optional, not needed to build)
 src/tiago_control_node/  the ROS 2 package (nodes, launch, params, rviz, tests)
 docker-compose.yaml      opensot_deploy service

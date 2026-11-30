@@ -1,4 +1,4 @@
-.PHONY: tiago tiago-pro tiago-robot tiago-pro-robot sim-robot require-robot-ip dev dev-robot shell deploy down xhost build-deploy build-dev benchmark
+.PHONY: tiago tiago-pro tiago-robot tiago-pro-robot sim-robot robot-deploy robot-check robot-start robot-stop robot-logs robot-status require-robot-ip dev dev-robot shell deploy down xhost build-deploy build-dev benchmark
 
 # Optional .env with your robot settings (ROBOT_IP, ROBOT_USER, ROS_DOMAIN_ID): see .env.template.
 -include .env
@@ -91,6 +91,15 @@ deploy: xhost
 require-robot-ip:
 	@test -n "$(ROBOT_IP)" || { echo "ROBOT_IP is not set: add it to .env (see .env.template) or run 'make $(MAKECMDGOALS) ROBOT_IP=10.68.0.1'"; exit 1; }
 	@echo "Robot mode: ROBOT_IP=$(ROBOT_IP) ROS_DOMAIN_ID=$(or $(ROS_DOMAIN_ID),2)"
+
+# ---------------------------------------------------------
+# ROBOT: ros_control_bridge on the robot (ssh to ROBOT_USER@ROBOT_IP, see .env.template)
+#   robot-deploy  copy the bridge + scripts      robot-check  preflight on the robot
+#   robot-start   start it (sending OFF)        robot-stop   stop it
+#   robot-logs    follow its log                robot-status running?
+# ---------------------------------------------------------
+robot-deploy robot-check robot-start robot-stop robot-logs robot-status: require-robot-ip
+	deploy/deploy_robot.sh $(@:robot-%=%)
 
 # ---------------------------------------------------------
 # UTILS
