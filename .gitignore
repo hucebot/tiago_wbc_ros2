@@ -242,3 +242,6 @@ benchmark/results/previous_*/
 benchmark/results/email/
 benchmark/results/summary_lines.txt
 benchmark/results/*_latest.json
+
+# pixi: cloned source deps (pixi run deps)
+deps/

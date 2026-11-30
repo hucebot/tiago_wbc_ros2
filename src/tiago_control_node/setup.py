@@ -18,8 +18,10 @@ setup(
     ],
     install_requires=["setuptools"],
     # Makes `colcon test` use pytest; without it colcon falls back to unittest and
-    # silently runs 0 of our (pytest-style) tests.
+    # silently runs 0 of our (pytest-style) tests. tests_require for the older
+    # setuptools in the Docker image, extras_require["test"] for newer ones (pixi).
     tests_require=["pytest"],
+    extras_require={"test": ["pytest"]},
     zip_safe=True,
     maintainer="Dionis Totsila",
     maintainer_email="dionis.totsila@inria.fr",

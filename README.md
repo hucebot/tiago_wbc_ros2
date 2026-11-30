@@ -17,13 +17,21 @@ RViz interactive markers (or a joystick, or replay).
 
 ---
 
-## Requirements
+## Two ways to run it
 
-- Docker with the Compose plugin (`docker compose`)
-- An X server on the host (for RViz). NVIDIA GPU optional.
-- `make`
+| | **Docker** (recommended) | **pixi** (native, no Docker) |
+|---|---|---|
+| you need | Docker + Compose plugin, `make`, an X server (RViz) | [pixi](https://pixi.sh), an X server |
+| first setup | `make build-deploy` (a few minutes) | `pixi run build` (~1 minute + downloads) |
+| TIAGo Pro demo | `make tiago-pro` | `pixi run pro` |
+| TIAGo++ demo | `make tiago` | `pixi run dual` |
+| real robot | `make tiago-pro-robot` | `pixi run pro-robot` |
+| dev shell | `make build-dev` once, then `make dev` | `pixi run shell` |
+| tests | `colcon test` in `make dev` | `pixi run test` |
 
----
+Both install OpenSoT from PyPI (`pip install pyopensot`) and build the same robot
+description packages, pinned in [deps.repos](deps.repos). Linux x86_64 only: the
+OpenSoT wheels are built for that platform.
 
 ## 1. Get the code
 
@@ -32,60 +40,47 @@ git clone https://github.com/hucebot/tiago_wbc_ros2.git
 cd tiago_wbc_ros2
 ```
 
-No submodules are needed to build or run. OpenSoT comes from PyPI
-(`pip install pyopensot`), and the robot description packages are pinned in
-[deps.repos](deps.repos).
+No submodules are needed to build or run.
 
-## 2. Configure the environment
+## 2a. Docker
 
 ```bash
-cp .env.template .env
+make build-deploy   # builds tiago_wbc_ros2:latest from .ci/Dockerfile
+make tiago-pro      # TIAGo Pro      (make tiago for TIAGo++)
 ```
 
-`.env` holds `DDS_ENV`:
+The image contains ROS 2 Humble, the robot description packages from
+[deps.repos](deps.repos) (RViz meshes + capsule URDFs), OpenSoT from PyPI and
+`tiago_control_node`. It builds locally: nothing is pulled from a private registry.
 
-| value   | use                                             |
-|---------|-------------------------------------------------|
-| `local` | local testing / the demo (loopback DDS) — default |
-| `robot` | connect to a real robot over the network        |
+`make tiago-pro` / `make tiago` start the same stack (`docker compose up
+opensot_deploy`) with `robot_model:=pro` / `dual`. After a few seconds **RViz**
+opens; drag the two interactive markers to move the grippers. They are always
+**local** (DDS on loopback, nothing leaves this PC); see [Real robot](#real-robot)
+for the `*-robot` variants.
 
-## 3. Build the image
-
-```bash
-make build-deploy
-```
-
-This builds `tiago_wbc_ros2:latest` locally from [.ci/Dockerfile](.ci/Dockerfile):
-- ROS 2 Humble;
-- the robot description packages from [deps.repos](deps.repos), for the RViz meshes and the
-  capsule URDFs;
-- OpenSoT from PyPI (`pyopensot` 5.0.0);
-- `tiago_control_node`.
-
-It takes about 10 minutes the first time, and Docker caches the dependency layer after that.
-Nothing is pulled from a private registry.
-
-## 4. Run the demo
-
-Pick the robot:
-
-```bash
-make tiago-pro     # TIAGo Pro
-make tiago         # original TIAGo (dual)
-```
-
-Both start the same stack (`docker compose up opensot_deploy`) with
-`robot_model:=pro` / `robot_model:=dual`. After a few seconds **RViz** opens with
-the robot model; drag the two interactive markers to move the grippers.
-
-`make deploy` is the plain form — it obeys `ROBOT_MODEL` if you export it yourself
-(defaults to `pro`).
-
-Need a shell in the running container? `make shell` — it re-runs the entrypoint so
+Need a shell in the running container? `make shell`. It re-runs the entrypoint, so
 you get the full ROS env (`docker exec … bash` alone skips it and misses
-`CYCLONEDDS_URI` / the sourced workspaces).
+`CYCLONEDDS_URI` and the sourced workspaces). Stop everything with `make down`.
 
-Stop everything with `make down`.
+## 2b. pixi
+
+```bash
+pixi run pro        # builds on first use, then the TIAGo Pro demo (pixi run dual for TIAGo++)
+```
+
+[pixi.toml](pixi.toml) pulls ROS 2 Humble from [RoboStack](https://robostack.github.io)
+and `pyopensot` from PyPI into `.pixi/`; `pixi run deps` clones
+[deps.repos](deps.repos) into `deps/src`, and `pixi run build` colcon-builds
+everything into `build/` `install/`. `pixi.lock` pins every package.
+
+Notes:
+- Python is pinned to 3.12 with numpy 1.26.4: the OpenSoT wheels need numpy ≤ 1.26.4,
+  while current RoboStack Humble builds are Python 3.14 + numpy 2.
+- The environment preloads its own `libstdc++` (`LD_PRELOAD` in pixi.toml). Without
+  it, importing `pyopensot` before `rclpy` breaks `rclpy` (the wheel would load the
+  older system `libstdc++` first).
+- `pixi run shell` gives a shell with ROS and DDS set up; `pixi task list` shows all tasks.
 
 ---
 
@@ -250,32 +245,37 @@ we only borrow (`/streamdeck/*`, `/joy`, `/vive/*`, `/motion_recorder/*`,
 
 ## Configuration
 
-Everything you'd normally touch lives in four places.
+Everything you'd normally touch lives in a few places.
 
-### `.env` (repo root)
+### Robot connection and DDS: `.env` (optional) or the command line
 
-| var       | default  | meaning |
-|-----------|----------|---------|
-| `DDS_ENV` | `local`  | selects the DDS profile (see below) |
-| `TAG`     | `latest` | image tag for `tiago_wbc_ros2:<TAG>` used by build/run |
+The local demo needs no configuration. To reach a real robot, give its address;
+both the Docker entrypoint and pixi generate the CycloneDDS config from it
+([scripts/dds_env.sh](scripts/dds_env.sh)), so no XML needs editing.
 
-`make` targets also read `ROBOT_MODEL` (`pro`/`dual`), and `make dev` reads
-`DEV_IMAGE`. `ROS_DOMAIN_ID` (2) and `RMW_IMPLEMENTATION` (CycloneDDS) are baked
-into the image (and repeated in `docker-compose.yaml`).
+| variable | default | meaning |
+|---|---|---|
+| `ROBOT_IP` | — | robot address. Used only by the `*-robot` targets/tasks; the local ones ignore it |
+| `ROS_DOMAIN_ID` | `2` | must match the robot's domain |
+| `ROBOT_USER` | `pal` | ssh user on the robot (deploy targets) |
+| `DDS_IFACE` | auto | network interface towards the robot (default: the one routing to `ROBOT_IP`) |
+| `DDS_PEERS` | — | extra unicast peers, comma separated (e.g. a second PC) |
+| `CYCLONEDDS_URI` | — | use your own CycloneDDS file instead (e.g. `file:///home/configs/cyclonedds_robot.xml`) |
 
-### DDS profiles — `configs/*.xml`
+Set them once in `.env` (`cp .env.template .env`) or per command:
 
-`.ci/entrypoint.sh` loads `configs/cyclonedds_<DDS_ENV>.xml` and exports
-`CYCLONEDDS_URI` from it (if the file exists — otherwise it falls back to DDS
-defaults). So `DDS_ENV=local` → `cyclonedds_local.xml`, `DDS_ENV=robot` →
-`cyclonedds_robot.xml`. To add a profile, drop `cyclonedds_<name>.xml` in
-`configs/` and set `DDS_ENV=<name>`.
+```bash
+make tiago-pro-robot ROBOT_IP=10.68.0.1 ROS_DOMAIN_ID=2
+ROBOT_IP=10.68.0.1 pixi run pro-robot
+```
 
-| file | wired? | notes |
-|------|--------|-------|
-| `cyclonedds_local.xml` | ✅ `DDS_ENV=local` | loopback only, multicast off — the demo |
-| `cyclonedds_robot.xml` | ✅ `DDS_ENV=robot` | **edit before use:** `NetworkInterface name` and the `Peer` addresses are site-specific |
-| `cyclonedds.xml`, `tiago_cyclonedds.xml` | ❌ | older hand-tuned profiles kept for reference; not loaded |
+The generated profile uses unicast discovery (multicast off) with `localhost` plus
+`ROBOT_IP` as peers, the same settings as the hand-written profiles in `configs/`.
+The robot must list this PC as a peer too (its own CycloneDDS file;
+`configs/tiago_cyclonedds.xml` is an example of the robot side).
+
+Other knobs: `ROBOT_MODEL` (`pro`/`dual`, for `make deploy`), `TAG` (image tag) and
+`DEV_IMAGE` (for `make dev`).
 
 ### Solver / interface tuning — [`config/params.yaml`](src/tiago_control_node/config/params.yaml)
 
@@ -337,10 +337,9 @@ present.
 
 ## Real robot
 
-1. `DDS_ENV=robot` in `.env`.
-2. Edit `configs/cyclonedds_robot.xml` — set `<NetworkInterface name="...">` to
-   your NIC and list the robot's IP(s) under `<Peers>`.
-3. `make tiago-pro` / `make tiago`.
+1. Put `ROBOT_IP` (and `ROS_DOMAIN_ID` if it isn't 2) in `.env`, or pass them on
+   the command line (see [Configuration](#configuration)).
+2. `make tiago-pro-robot` / `make tiago-robot` (or `pixi run pro-robot` / `dual-robot`).
 
 The solver publishes joint targets on `/opensot/joint_states` for the robot's
 control bridge. Full hardware bring-up notes are still to come.
@@ -357,7 +356,9 @@ benchmark/               QP timing benchmark (pip vs source build), see benchmar
 external/                submodule: mujoco_menagerie (optional, not needed to build)
 src/tiago_control_node/  the ROS 2 package (nodes, launch, params, rviz, tests)
 docker-compose.yaml      opensot_deploy service
-Makefile                 tiago / tiago-pro / dev / build-deploy / build-dev / down
+pixi.toml, pixi.lock     native setup (RoboStack + PyPI), `pixi task list`
+scripts/                 dds_env.sh (DDS config from ROBOT_IP), wbc_run.sh (pixi task wrapper)
+Makefile                 tiago / tiago-pro / *-robot / dev / build-deploy / build-dev / down
 ```
 
 ---
