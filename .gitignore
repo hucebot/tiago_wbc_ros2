@@ -241,3 +241,4 @@ benchmark/results/run.log
 benchmark/results/previous_*/
 benchmark/results/email/
 benchmark/results/summary_lines.txt
+benchmark/results/*_latest.json

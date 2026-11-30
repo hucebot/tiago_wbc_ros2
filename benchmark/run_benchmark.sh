@@ -11,8 +11,13 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="$ROOT/benchmark/results"
-IMG_SRC="${IMG_SRC:-tiago_wbc_ros2:latest}"
-IMG_PIP="${IMG_PIP:-tiago_wbc_ros2:pip}"
+# A = the old source-built image (only exists if you kept it, e.g. `docker tag` before
+# rebuilding, or rebuild it from commit 2e425bc), B = the current pip image.
+IMG_SRC="${IMG_SRC:-tiago_wbc_ros2:source}"
+IMG_PIP="${IMG_PIP:-tiago_wbc_ros2:latest}"
+for img in "$IMG_SRC" "$IMG_PIP"; do
+  docker image inspect "$img" > /dev/null 2>&1 || { echo "image $img not found (see benchmark/README.md)"; exit 1; }
+done
 CPU="${CPU:-4}"
 REPS="${REPS:-5}"          # runs per image for every back-end...
 REPS_QP="${REPS_QP:-25}"   # ...except qpOASES (the production one, ~12 s/run)

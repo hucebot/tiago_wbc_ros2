@@ -12,7 +12,7 @@ PERF_DIR="${PERF_DIR:-$(dirname "$(readlink -f "$(ls -d /usr/lib/linux-tools/"$(
 TRACEEVENT="$(readlink -f /usr/lib/x86_64-linux-gnu/libtraceevent.so.1)"
 CFG=/home/ros2_ws/install/tiago_dual_cartesio_config/share/tiago_dual_cartesio_config/capsules/urdf
 
-for pair in "source:${IMG_SRC:-tiago_wbc_ros2:latest}" "pip:${IMG_PIP:-tiago_wbc_ros2:pip}"; do
+for pair in "source:${IMG_SRC:-tiago_wbc_ros2:source}" "pip:${IMG_PIP:-tiago_wbc_ros2:latest}"; do
   label=${pair%%:*}; img=${pair#*:}
   docker run --rm --privileged --cpuset-cpus="$CPU" \
     -v "$PERF_DIR:/perf:ro" -v "$TRACEEVENT:/usr/lib/x86_64-linux-gnu/libtraceevent.so.1:ro" \

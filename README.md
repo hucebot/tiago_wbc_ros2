@@ -30,8 +30,11 @@ RViz interactive markers (or a joystick, or replay).
 ```bash
 git clone https://github.com/hucebot/tiago_wbc_ros2.git
 cd tiago_wbc_ros2
-git submodule update --init --recursive
 ```
+
+No submodules are needed to build or run. OpenSoT comes from PyPI
+(`pip install pyopensot`), and the robot description packages are pinned in
+[deps.repos](deps.repos).
 
 ## 2. Configure the environment
 
@@ -52,11 +55,15 @@ cp .env.template .env
 make build-deploy
 ```
 
-The heavy dependency stack (ROS 2 + Pinocchio + xbot2_interface + OpenSoT + QP
-solvers + PAL descriptions) ships in a prebuilt base image, so the first run
-mostly pulls that base (large, one-off) and then builds only `tiago_control_node`
-on top — a couple of minutes, not the old ~40. The base image recipe lives in
-[.ci/Dockerfile.base](.ci/Dockerfile.base).
+This builds `tiago_wbc_ros2:latest` locally from [.ci/Dockerfile](.ci/Dockerfile):
+- ROS 2 Humble;
+- the robot description packages from [deps.repos](deps.repos), for the RViz meshes and the
+  capsule URDFs;
+- OpenSoT from PyPI (`pyopensot` 5.0.0);
+- `tiago_control_node`.
+
+It takes about 10 minutes the first time, and Docker caches the dependency layer after that.
+Nothing is pulled from a private registry.
 
 ## 4. Run the demo
 
@@ -104,7 +111,8 @@ for `make tiago`), so the examples below are prefixed accordingly. Override it w
 ## Development
 
 ```bash
-make dev        # prebuilt image + ./src bind-mounted, drops you in a shell
+make build-dev  # once: the dependency layer only, tagged tiago_wbc_ros2:dev
+make dev        # ./src bind-mounted into it, drops you in a shell
 ```
 
 Then inside the container:
@@ -126,7 +134,7 @@ colcon test-result --verbose
 
 `test/test_import.py` is a dependency-light smoke test (syntax + intra-package
 import resolution + real import). CI ([.github/workflows/ci.yml](.github/workflows/ci.yml))
-runs `colcon build` + `colcon test` in the prebuilt image on every push / PR.
+runs `colcon build` + `colcon test` on every push / PR.
 
 ---
 
@@ -252,8 +260,8 @@ Everything you'd normally touch lives in four places.
 | `TAG`     | `latest` | image tag for `tiago_wbc_ros2:<TAG>` used by build/run |
 
 `make` targets also read `ROBOT_MODEL` (`pro`/`dual`), and `make dev` reads
-`DEV_IMAGE`. `ROS_DOMAIN_ID` (2) and `RMW_IMPLEMENTATION` (CycloneDDS) are pinned
-in `docker-compose.yaml` / the `dev` target.
+`DEV_IMAGE`. `ROS_DOMAIN_ID` (2) and `RMW_IMPLEMENTATION` (CycloneDDS) are baked
+into the image (and repeated in `docker-compose.yaml`).
 
 ### DDS profiles — `configs/*.xml`
 
@@ -342,12 +350,14 @@ control bridge. Full hardware bring-up notes are still to come.
 ## Repo layout
 
 ```
-.ci/                     Dockerfile (deploy), Dockerfile.base (dependency stack), entrypoint
+.ci/                     Dockerfile (targets ros_layer = deps, dep = deploy), entrypoint
 configs/                 CycloneDDS profiles
-external/                submodules: OpenSoT, mujoco_menagerie
+deps.repos               pinned source deps (robot descriptions, capsule URDFs)
+benchmark/               QP timing benchmark (pip vs source build), see benchmark/README.md
+external/                submodule: mujoco_menagerie (optional, not needed to build)
 src/tiago_control_node/  the ROS 2 package (nodes, launch, params, rviz, tests)
 docker-compose.yaml      opensot_deploy service
-Makefile                 tiago / tiago-pro / dev / build-deploy / down
+Makefile                 tiago / tiago-pro / dev / build-deploy / build-dev / down
 ```
 
 ---

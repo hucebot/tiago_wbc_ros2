@@ -10,7 +10,9 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 CPUS="${CPUS:-4,6}"
 CFG=/home/ros2_ws/install/tiago_dual_cartesio_config/share/tiago_dual_cartesio_config/capsules/urdf
 
-for pair in "source:${IMG_SRC:-tiago_wbc_ros2:latest}" "pip:${IMG_PIP:-tiago_wbc_ros2:pip}"; do
+# label:image pairs to test (space separated). The current ./src is built inside each.
+IMAGES="${IMAGES:-pip:tiago_wbc_ros2:latest}"
+for pair in $IMAGES; do
   label=${pair%%:*}; img=${pair#*:}
   echo "== $label ($img)"
   docker run --rm --cpuset-cpus="$CPUS" -e ROS_DOMAIN_ID=77 -e RMW_IMPLEMENTATION=rmw_cyclonedds_cpp \
@@ -24,8 +26,8 @@ for pair in "source:${IMG_SRC:-tiago_wbc_ros2:latest}" "pip:${IMG_PIP:-tiago_wbc
         --params-file /ws/src/tiago_control_node/config/params.yaml > /tmp/node.log 2>&1 &
       NODE=\$!
       python3 /bench/ros_e2e.py --urdf $CFG/tiago_pro_capsules.urdf --label $label \
-        --out /bench/results/e2e_$label.json 2>&1 | grep -v -E 'UserWarning|warnings.warn'
+        --out /bench/results/e2e_${label}_${ROBOT_MODEL:-pro}_latest.json 2>&1 | grep -v -E 'UserWarning|warnings.warn'
       kill -INT \$NODE; sleep 1
       grep -a -E 'Solver fail|Traceback|Error' /tmp/node.log | head -5 || true
-      chown $(id -u):$(id -g) /bench/results/e2e_$label.json"
+      chown $(id -u):$(id -g) /bench/results/e2e_${label}_${ROBOT_MODEL:-pro}_latest.json"
 done

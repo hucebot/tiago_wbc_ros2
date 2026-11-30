@@ -15,15 +15,11 @@ import tf2_geometry_msgs  # noqa: F401  (side-effect: registers geometry_msgs <-
 from ament_index_python.packages import get_package_share_directory
 from control_msgs.msg import JointTrajectoryControllerState
 from geometry_msgs.msg import Point, PoseStamped, TransformStamped, Twist
+from opensot_model_interface import pyaffine3, pyxbot2_collision
+from opensot_model_interface import pyxbot2_interface as xbi
 from pyopensot.constraints.velocity import JointLimits, VelocityLimits
-from pyopensot.tasks.velocity import Cartesian, Manipulability, Postural
-
-try:
-    from pyopensot.tasks.velocity import Gaze
-
-    _HAS_GAZE = True
-except ImportError:  # older pyopensot builds
-    _HAS_GAZE = False
+from pyopensot.pyopensot_collision.constraints.velocity import CollisionAvoidance
+from pyopensot.tasks.velocity import Cartesian, Gaze, Manipulability, Postural
 from rclpy.node import Node
 from rclpy.qos import (
     QoSHistoryPolicy,
@@ -38,7 +34,6 @@ from tf2_ros import TransformBroadcaster
 from visualization_msgs.msg import Marker, MarkerArray
 
 from tiago_control_node.homing import HomingInterpolator
-from tiago_control_node.sot_compat import CollisionAvoidance, pyaffine3, pyxbot2_collision, xbi
 from tiago_control_node.utils import (
     EPS_REGULARISATION,
     ObstacleData,
@@ -79,7 +74,7 @@ class TiagoOpenSoTNode(Node):
         self.l_postural = self.get_parameter("lambdas.postural").value
         self.l_base = self.get_parameter("lambdas.base").value
         self.l_gaze = self.get_parameter("lambdas.gaze").value
-        self.enable_gaze = self.get_parameter("enable_gaze").value and _HAS_GAZE
+        self.enable_gaze = self.get_parameter("enable_gaze").value
 
         # --- Frames ---
         self.frame_right = self.get_parameter("frames.right_gripper").value

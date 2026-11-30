@@ -17,10 +17,10 @@ import time
 import numpy as np
 import rclpy
 from geometry_msgs.msg import PoseStamped
+from opensot_model_interface import pyxbot2_interface as xbi
 from rclpy.node import Node
 from scipy.spatial.transform import Rotation as R
 from sensor_msgs.msg import JointState
-from tiago_control_node.sot_compat import OPENSOT_DIST, xbi
 
 FRAMES = {"left": "gripper_left_grasping_link", "right": "gripper_right_grasping_link"}
 WAYPOINTS = [  # (dx, dy_left, dz, yaw_deg); right arm mirrors dy and yaw
@@ -100,7 +100,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--urdf", required=True)
     ap.add_argument("--ns", default="tiago_pro")
-    ap.add_argument("--label", default=OPENSOT_DIST)
+    ap.add_argument("--label", default="pip")
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
 

@@ -17,6 +17,9 @@ setup(
         (os.path.join("share", package_name, "rviz"), glob("rviz/*.rviz")),
     ],
     install_requires=["setuptools"],
+    # Makes `colcon test` use pytest; without it colcon falls back to unittest and
+    # silently runs 0 of our (pytest-style) tests.
+    tests_require=["pytest"],
     zip_safe=True,
     maintainer="Dionis Totsila",
     maintainer_email="dionis.totsila@inria.fr",
