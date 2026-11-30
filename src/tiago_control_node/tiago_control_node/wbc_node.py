@@ -59,6 +59,9 @@ class WbcNode(Node):
                 ("lambdas.base", 0.1),
                 ("lambdas.gaze", profile.gaze_lambda),
                 ("enable_gaze", profile.gaze_enabled),
+                # Publish the solved base twist on /opensot/base_velocity_command (the
+                # ros_control_bridge forwards it to the mobile base). false = arms only.
+                ("publish_base_velocity", True),
             ],
         )
         p = self.get_parameter
@@ -71,6 +74,8 @@ class WbcNode(Node):
             gaze=p("lambdas.gaze").value,
         )
         self.enable_gaze = p("enable_gaze").value
+        self.publish_base_velocity = p("publish_base_velocity").value
+        self._base_moving = False  # a non-zero base command was sent and not yet zeroed
 
         self.ctrl: WbcController | None = None  # set once the model is built
         self.needs_reset = False
@@ -241,6 +246,18 @@ class WbcNode(Node):
             msg.velocity[len(wheel_names)] = dq[vidx["torso_lift_joint"]] / self.dt
         self.joint_state_pub.publish(msg)
 
+    def publish_base_twist(self, vx: float, vy: float, wz: float):
+        """Solved base velocity (base frame) -> /opensot/base_velocity_command."""
+        msg = Twist()
+        msg.linear.x, msg.linear.y, msg.angular.z = float(vx), float(vy), float(wz)
+        self.base_vel_pub.publish(msg)
+        self._base_moving = any(abs(v) > 1e-9 for v in (vx, vy, wz))
+
+    def stop_base(self):
+        """Send one zero twist if the base was last commanded to move."""
+        if self.publish_base_velocity and self._base_moving:
+            self.publish_base_twist(0.0, 0.0, 0.0)
+
     def publish_collision_distances(self, witness_points, stamp):
         m = Marker()
         m.pose.orientation.w = 1.0
@@ -325,6 +342,10 @@ def run(profile: RobotProfile, args=None):
 
             if not node.is_paused and not res.halted:
                 node.publish_joint_states(js, res.q, res.dq, qidx, vidx, wheel_names, tail_start)
+                if node.publish_base_velocity:
+                    node.publish_base_twist(*ctrl.base_twist_of(res.dq))
+            else:
+                node.stop_base()  # paused or solver halted: stop the base once
 
             stamp = node.get_clock().now().to_msg()
             tf.header.stamp = stamp
@@ -348,6 +369,10 @@ def run(profile: RobotProfile, args=None):
         pass
     finally:
         if node is not None:
+            try:
+                node.stop_base()  # don't leave the base with a non-zero command
+            except Exception:  # noqa: BLE001 - context may already be shut down
+                pass
             node.destroy_node()
         if rclpy.ok():
             rclpy.shutdown()

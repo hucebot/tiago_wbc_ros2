@@ -104,3 +104,26 @@ def test_gaze_lock_zeroes_the_gaze_task(make_controller):
     ctrl.set_gaze_locked(False)
     tick(ctrl, clock, 1)
     assert np.allclose(gaze.getWeight(), np.eye(n))
+
+
+@pytest.mark.parametrize("robot", ROBOTS)
+def test_base_twist_is_tracked(make_controller, robot):
+    """The solved base motion (what wbc_node publishes) follows the commanded twist.
+
+    Within 1 %: the large Tikhonov regularisation shrinks it slightly (~0.2 %).
+    A non-holonomic base never moves sideways, whatever is commanded.
+    """
+    ctrl, clock = make_controller(robot)
+    ctrl.set_base_twist(0.3, 0.1, 0.4)
+    results = tick(ctrl, clock, 50)
+    vx, vy, wz = ctrl.base_twist_of(results[-1].dq)
+    assert vx == pytest.approx(0.3, rel=0.01)
+    assert wz == pytest.approx(0.4, rel=0.01)
+    if ctrl.profile.holonomic:
+        assert vy == pytest.approx(0.1, rel=0.01)
+    else:
+        assert abs(vy) < 1e-9
+
+    ctrl.set_base_twist(0.0, 0.0, 0.0)
+    results = tick(ctrl, clock, 5)
+    assert np.allclose(ctrl.base_twist_of(results[-1].dq), 0.0, atol=1e-9)

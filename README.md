@@ -215,7 +215,7 @@ we only borrow (`/streamdeck/*`, `/joy`, `/vive/*`, `/motion_recorder/*`,
 | `/streamdeck/reset_config` | sub | `std_msgs/Bool` | ← external |
 | `/joint_states`, `/<ctrl>/controller_state` | sub | `sensor_msgs/JointState`, `control_msgs/…` | ← robot (startup sync only) |
 | `/opensot/joint_states` 🔌 | pub | `sensor_msgs/JointState` | → robot bridge + `opensot` RSP |
-| `/opensot/base_velocity_command` 🔌 | pub | `geometry_msgs/Twist` | → robot base |
+| `/opensot/base_velocity_command` 🔌 | pub | `geometry_msgs/Twist` | → `ros_control_bridge` → mobile base. The solved base twist (base frame), every tick; zero once on pause / solver halt / shutdown. Off with `publish_base_velocity:=false` |
 | `/<ns>/opensot/home_done` | pub | `std_msgs/Bool` | → cartesian_interface |
 | `/<ns>/opensot/reset_complete` | pub | `std_msgs/Bool` | → cartesian_interface |
 | `/<ns>/opensot/viz/{collision_distances,active_collisions}` | pub | `visualization_msgs/Marker(Array)` | → RViz |
@@ -302,6 +302,7 @@ launch uses.
 | `control_dt` | solver | control loop period, seconds (`0.01` = 100 Hz) |
 | `lambdas.{gripper_left,gripper_right,postural,base,gaze}` | solver | task proportional gains — higher = stiffer/faster tracking |
 | `enable_gaze` | solver | build the head gaze task (default from the profile: Pro on, TIAGo++ off) |
+| `publish_base_velocity` | solver | publish the solved base twist (default `true`). With `false` the WBC never commands the base, so PAL's twist_mux / navigation keep it |
 | `joy.scale_linear`, `joy.scale_angular` | `cartesian_interface_node` | joystick → base velocity scaling |
 
 Applied automatically via `bringup.launch.py`. Live-tweak a running node with

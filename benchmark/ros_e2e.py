@@ -16,7 +16,7 @@ import time
 
 import numpy as np
 import rclpy
-from geometry_msgs.msg import PoseStamped
+from geometry_msgs.msg import PoseStamped, Twist
 from opensot_model_interface import pyxbot2_interface as xbi
 from rclpy.node import Node
 from scipy.spatial.transform import Rotation as R
@@ -47,6 +47,16 @@ class Driver(Node):
             for s in ("left", "right")
         }
         self.create_subscription(JointState, "/opensot/joint_states", self._js, 50)
+        self.twist_pub = self.create_publisher(
+            Twist, f"/{ns}/cartesian_interface/base/target_twist", 10
+        )
+        self.base_cmds = []
+        self.create_subscription(
+            Twist,
+            "/opensot/base_velocity_command",
+            lambda m: self.base_cmds.append((m.linear.x, m.linear.y, m.angular.z)),
+            50,
+        )
         self.names = None
 
     def _js(self, msg):
@@ -166,6 +176,29 @@ def main():
             )
         )
 
+    # --- base twist: command -> /opensot/base_velocity_command (what the bridge forwards) ---
+    cmd = (0.2, 0.05, 0.3)
+    node.base_cmds.clear()
+    t_end = time.perf_counter() + 2.0
+    while time.perf_counter() < t_end:
+        tw = Twist()
+        tw.linear.x, tw.linear.y, tw.angular.z = cmd
+        node.twist_pub.publish(tw)
+        for _ in range(20):
+            rclpy.spin_once(node, timeout_sec=0.0)
+        time.sleep(0.01)
+    steady = (
+        np.array(node.base_cmds[len(node.base_cmds) // 2 :]) if node.base_cmds else np.zeros((1, 3))
+    )
+    node.twist_pub.publish(Twist())
+    spin_for(node, 0.5)
+    base = dict(
+        commanded=cmd,
+        echoed_mean=steady.mean(axis=0).round(4).tolist(),
+        samples=len(node.base_cmds),
+        final=list(node.base_cmds[-1]) if node.base_cmds else None,
+    )
+
     st = np.diff(np.sort(np.array(node.stamps))) * 1e3
     res = dict(
         label=a.label,
@@ -180,6 +213,7 @@ def main():
             rate_hz=float(1e3 / np.mean(st)),
         ),
         waypoints=per_wp,
+        base_twist=base,
         log=log,
     )
     json.dump(res, open(a.out, "w"))
@@ -187,6 +221,10 @@ def main():
     print(
         f"[{a.label}] loop period median {lp['median']:.2f} ms  p99 {lp['p99']:.2f} ms  "
         f"max {lp['max']:.2f} ms  rate {lp['rate_hz']:.1f} Hz"
+    )
+    print(
+        f"[{a.label}] base twist cmd {base['commanded']} -> echoed {base['echoed_mean']} "
+        f"({base['samples']} msgs), after stop {base['final']}"
     )
     for w in per_wp:
         c = w["converge_s"]
