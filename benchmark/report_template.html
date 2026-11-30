@@ -1,0 +1,237 @@
+<title>OpenSoT pip vs source</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@600;700&family=Red+Hat+Text:wght@400;500;600&family=Red+Hat+Mono:wght@400&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a benchmark note for the OpenSoT maintainers
+   IDEA a lab poster: finding band on top, then the evidence panels
+   PICTURE where one 100 Hz control tick goes, source vs pip, phase by phase
+   COLOUR white panels, oxford-blue band, series blue (source) / orange (pip)
+   TYPE Red Hat Display + Red Hat Text
+   LAYOUT band with finding + 4 figures; tick breakdown full width; ECDF + time series side by side; tables below */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1522);--panel:light-dark(#f6f7fa,#161e30);--ink:light-dark(#191919,#eceef3);--ink2:light-dark(#5b6170,#a2a9b8);--rule:light-dark(#e2e5ec,#2a3449);--band:light-dark(#0b1f4b,#070f26);--bandink:#ffffff;--bandink2:#b8c4e0;--src:light-dark(#257de0,#338ced);--pip:light-dark(#f47230,#e76624);--hot:light-dark(#e0115f,#ff4f8d)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(24px,3.5vw,52px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+.top{background:var(--band);color:var(--bandink);margin-top:calc(-1*env(safe-area-inset-top,0px));padding-top:calc(env(safe-area-inset-top,0px) + 2.6rem)}
+h1{font:700 clamp(30px,4.2vw,48px)/1.05 "Red Hat Display",sans-serif;letter-spacing:-.02em;margin:0 0 14px;max-width:22ch}
+h2{font:700 24px/1.15 "Red Hat Display",sans-serif;letter-spacing:-.01em;margin:0 0 6px}
+h3{font:600 17px/1.3 "Red Hat Text",sans-serif;margin:0 0 6px}
+.lede{color:var(--bandink2);max-width:68ch;margin:0}
+.lede b{color:#fff;font-weight:600}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(12em,1fr));gap:12px;margin-top:26px}
+.kpi{border-top:2px solid rgba(255,255,255,.35);padding-top:10px}
+.kpi .v{font:700 clamp(28px,3.4vw,40px)/1 "Red Hat Display",sans-serif;letter-spacing:-.02em;white-space:nowrap}
+.kpi .l{color:var(--bandink2);font-size:14px;margin-top:6px}
+.kpi .v small{font-size:.5em;font-weight:600;color:var(--bandink2)}
+.sub{color:var(--ink2);margin:0 0 18px;max-width:75ch}
+.panel{background:var(--panel);border:1px solid var(--rule);border-radius:10px;padding:18px}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px}
+@media(max-width:860px){.grid2{grid-template-columns:minmax(0,1fr)}}
+.legend{display:flex;gap:18px;flex-wrap:wrap;font-size:14px;color:var(--ink2);margin:4px 0 10px}
+.sw{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:6px}
+.tick{display:grid;grid-template-columns:5.5em minmax(0,1fr) 6.5em;gap:10px;align-items:center;margin:10px 0}
+.tick .name{font-weight:600}
+.bar{display:flex;height:46px;gap:2px}
+.seg{border-radius:3px;display:flex;align-items:center;justify-content:center;font-size:13px;color:#fff;overflow:hidden;white-space:nowrap;cursor:default}
+.seg:first-child{border-radius:4px 3px 3px 4px}
+.tick .tot{font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap}
+.axis{display:grid;grid-template-columns:5.5em minmax(0,1fr) 6.5em;gap:10px;font-size:13px;color:var(--ink2)}
+.axis .sc{position:relative;height:18px;border-top:1px solid var(--rule)}
+.axis .sc span{position:absolute;transform:translateX(-50%);top:2px}
+.fig{position:relative;height:300px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+svg text{font:13px "Red Hat Text",sans-serif;fill:var(--ink2);paint-order:stroke;stroke:var(--panel);stroke-width:4px}
+.seg-btns{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.seg-btns button{font:500 14px "Red Hat Text",sans-serif;border:1px solid var(--rule);background:var(--bg);color:var(--ink);border-radius:6px;padding:6px 12px;min-height:36px;cursor:pointer}
+.seg-btns button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.tip{position:absolute;pointer-events:none;background:var(--bg);border:1px solid var(--rule);border-radius:6px;padding:6px 9px;font-size:13px;box-shadow:0 2px 8px rgba(0,0,0,.12);white-space:nowrap;z-index:2}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:7px 8px;border-bottom:1px solid var(--rule);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{font-weight:600;color:var(--ink2)}
+td.num{font-variant-numeric:tabular-nums}
+.worse{color:var(--hot);font-weight:600}
+.ok{color:light-dark(#008a17,#0aac23);font-weight:600}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,22em),1fr));gap:18px 28px}
+.cols p,.cols li{margin:0 0 8px}
+ul{padding-left:1.1em;margin:0}
+code{font:14px "Red Hat Mono",ui-monospace,monospace;overflow-wrap:anywhere}
+pre{background:var(--panel);border:1px solid var(--rule);border-radius:8px;padding:12px;font:13px/1.5 "Red Hat Mono",ui-monospace,monospace;overflow-x:auto}
+.note{font-size:14px;color:var(--ink2)}
+section+section{border-top:1px solid var(--rule)}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}.tick,.axis{grid-template-columns:3.6em minmax(0,1fr) 4.6em}.seg{font-size:0}}
+</style>
+
+<header class="band top"><div class="wrap">
+  <h1 id="headline">pip OpenSoT is slower per control tick, with identical results</h1>
+  <p class="lede" id="lede"></p>
+  <div class="kpis" id="kpis"></div>
+</div></header>
+
+<section class="band"><div class="wrap">
+  <h2>Where one 100 Hz control tick goes</h2>
+  <p class="sub" id="tick-sub"></p>
+  <div class="legend"><span><i class="sw" style="background:var(--src)"></i>source build (cmake, Ubuntu GCC 11)</span><span><i class="sw" style="background:var(--pip)"></i>pip wheels 5.0.0 (manylinux, GCC 13)</span></div>
+  <div id="ticks"></div>
+</div></section>
+
+<section class="band"><div class="wrap grid2">
+  <div class="panel">
+    <h3>Distribution of every steady-state tick</h3>
+    <div class="seg-btns" id="ecdf-btns"></div>
+    <div class="fig" id="ecdf"></div>
+    <p class="note" id="ecdf-note"></p>
+  </div>
+  <div class="panel">
+    <h3>Solve time through the reach scenario</h3>
+    <p class="note" style="margin:0 0 8px">New gripper targets every 1.5 s; one run of each build, tick by tick.</p>
+    <div class="fig" id="ts"></div>
+  </div>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <h2>Every scenario shows the same gap</h2>
+  <p class="sub">Median µs per tick, with p99 in brackets. The ratio is pip ÷ source, with a 95 % bootstrap CI that resamples whole runs. p comes from a permutation test on per-run medians.</p>
+  <div class="scroll"><table id="sc-table"></table></div>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <h2>Across all five QP back-ends</h2>
+  <p class="sub" id="be-sub"></p>
+  <div class="scroll"><table id="be-table"></table></div>
+</div></section>
+
+<section class="band"><div class="wrap cols" id="why"></div></section>
+
+<section class="band"><div class="wrap cols">
+  <div><h2>How it was measured</h2><ul id="method"></ul></div>
+  <div><h2>Reproduce</h2>
+<pre>make build-pip               # tiago_wbc_ros2:pip
+make benchmark               # run_benchmark.sh + analyze.sh
+benchmark/ros_e2e.sh         # real node, target poses over ROS
+benchmark/profile.sh         # perf, time per shared object</pre>
+  <p class="note">Everything lives in <code>benchmark/</code> and <code>.ci/Dockerfile.pip</code> in tiago_wbc_ros2.</p>
+  <div id="extra"></div></div>
+</div></section>
+
+<script>
+{
+const S = /*SUMMARY*/null;
+const D = /*TICKS*/null;
+const X = /*EXTRA*/null;
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const f0 = v => Math.round(v).toLocaleString('en-US');
+const pct = r => (r >= 1 ? '+' : '') + ((r - 1) * 100).toFixed(1) + ' %';
+const st = S.stats, R = S.ratio['qpOASES|free'];
+const g = l => st[l + '|qpOASES|free'].ALL;
+const src = g('source'), pip = g('pip');
+const nr = R.ALL.total.n_runs;
+
+const T = R.ALL.total, same = T.ci95[0] <= 1 && T.ci95[1] >= 1;
+$('headline').textContent = same ? 'pip OpenSoT runs the TIAGo Pro controller as fast as the source build'
+  : `pip OpenSoT is ${Math.abs((T.ratio - 1) * 100).toFixed(1)} % ${T.ratio > 1 ? 'slower' : 'faster'} per control tick, with identical results`;
+$('lede').innerHTML = `TIAGo Pro whole-body stack (qpOASES, 27 variables, ~1000 collision rows), ${nr[0]} + ${nr[1]} interleaved runs, one P-core. ` +
+  `<b>The QP solve is ${pct(R.ALL.solve.ratio)}</b> and <b>stack.update() is ${pct(R.ALL.stack.ratio)}</b>. ` +
+  `Joint trajectories match the source build to ${S.equivalence['qpOASES|free'] ? Math.max(...Object.values(S.equivalence['qpOASES|free']).map(e => e.max_abs_dq)).toExponential(0) : '–'} rad. ` +
+  `Both builds use about an eighth of the 10 ms budget.`;
+const kp = [
+  [f0(src.total.median) + '<small> → </small>' + f0(pip.total.median) + '<small> µs</small>', 'median tick, source → pip'],
+  [f0(src.solve.median) + '<small> → </small>' + f0(pip.solve.median) + '<small> µs</small>', 'median solver.solve()'],
+  [pct(R.ALL.total.ratio), `tick ratio, 95 % CI ${pct(R.ALL.total.ci95[0])} to ${pct(R.ALL.total.ci95[1])}`],
+  [(pip.total.p99 / 100).toFixed(1) + '<small> %</small>', 'of the 10 ms budget at p99 (pip)'],
+];
+$('kpis').innerHTML = kp.map(([v, l]) => `<div class="kpi"><div class="v">${v}</div><div class="l">${esc(l)}</div></div>`).join('');
+
+// tick breakdown rows
+const PH = [['model', 'model.update', .45], ['refs', 'refs (python)', .6], ['stack', 'stack.update', .8], ['solve', 'solve (QP)', 1], ['integ', 'sum', .3]];
+const maxT = Math.max(src.total.median, pip.total.median) * 1.04;
+$('tick-sub').textContent = `Median of each phase over all six scenarios and ${nr[0]} + ${nr[1]} runs. stack.update() builds every task and constraint, including the capsule distances and Jacobians for ~1000 collision pairs, and it costs about twice the QP. ` +
+  `pip vs source: solve ${pct(R.ALL.solve.ratio)}, stack.update ${pct(R.ALL.stack.ratio)}, full tick ${pct(R.ALL.total.ratio)}.`;
+const row = (lab, s) => `<div class="tick"><div class="name">${lab}</div><div class="bar">` +
+  PH.map(([k, name, a]) => { const w = s[k].median / maxT * 100; return `<div class="seg" style="width:${w}%;background:color-mix(in srgb,var(--${lab === 'source' ? 'src' : 'pip'}) ${a * 100}%,var(--bg))" title="${name}: ${f0(s[k].median)} µs">${w > 9 ? name.split(' ')[0] + ' ' + f0(s[k].median) : ''}</div>`; }).join('') +
+  `</div><div class="tot">${f0(s.total.median)} µs</div></div>`;
+const ticksScale = [0, 250, 500, 750, 1000, 1250].filter(v => v < maxT);
+$('ticks').innerHTML = row('source', src) + row('pip', pip) +
+  `<div class="axis"><div></div><div class="sc">${ticksScale.map(v => `<span style="left:${v / maxT * 100}%">${v}</span>`).join('')}</div><div>µs</div></div>`;
+
+// ECDF
+let which = 'solve';
+const btns = [['solve', 'solver.solve()'], ['stack', 'stack.update()'], ['total', 'full tick']];
+$('ecdf-btns').innerHTML = btns.map(([k, l]) => `<button aria-pressed="${k === which}" data-k="${k}">${l}</button>`).join('');
+$('ecdf-btns').onclick = e => { const k = e.target.dataset && e.target.dataset.k; if (!k) return; which = k; [...$('ecdf-btns').children].forEach(b => b.setAttribute('aria-pressed', b.dataset.k === k)); drawE(); };
+const box = $('ecdf');
+const tip = document.createElement('div'); tip.className = 'tip'; tip.hidden = true;
+function drawE() {
+  const W = box.clientWidth, H = box.clientHeight, m = {l: 44, r: 14, t: 10, b: 34};
+  const qs = D['source|free']['q_' + which], qp = D['pip|free']['q_' + which];
+  const lo = Math.min(qs[2], qp[2]) * 0.95, hi = Math.max(qs[198], qp[198]) * 1.02;
+  const x = v => m.l + (v - lo) / (hi - lo) * (W - m.l - m.r), y = p => H - m.b - p * (H - m.t - m.b);
+  const path = q => q.map((v, i) => i < 1 || i > 199 ? '' : `${i === 1 ? 'M' : 'L'}${Math.min(Math.max(x(v), m.l), W - m.r).toFixed(1)},${y(i / 200).toFixed(1)}`).join('');
+  const step = (hi - lo) > 800 ? 200 : (hi - lo) > 300 ? 100 : 50;
+  let gx = ''; for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) gx += `<line x1="${x(v)}" x2="${x(v)}" y1="${m.t}" y2="${H - m.b}" stroke="var(--rule)"/><text x="${x(v)}" y="${H - m.b + 18}" text-anchor="middle">${v}</text>`;
+  let gy = ''; [0, .5, 1].forEach(p => gy += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(p)}" y2="${y(p)}" stroke="var(--rule)"/><text x="${m.l - 6}" y="${y(p) + 4}" text-anchor="end">${p * 100}%</text>`);
+  const ms = qs[100], mp = qp[100];
+  box.innerHTML = `<svg>${gx}${gy}<text x="${W - m.r}" y="${H - 4}" text-anchor="end">µs</text>` +
+    `<path d="${path(qs)}" fill="none" stroke="var(--src)" stroke-width="2"/><path d="${path(qp)}" fill="none" stroke="var(--pip)" stroke-width="2"/>` +
+    `<line x1="${x(ms)}" x2="${x(mp)}" y1="${y(.5)}" y2="${y(.5)}" stroke="var(--ink)" stroke-width="1.5"/>` +
+    `<text x="${(x(ms) + x(mp)) / 2}" y="${y(.5) - 8}" text-anchor="middle" style="fill:var(--ink)">+${f0(mp - ms)} µs at the median</text>` +
+    `<line id="cx" y1="${m.t}" y2="${H - m.b}" stroke="var(--ink2)" stroke-dasharray="3 3" visibility="hidden"/></svg>`;
+  box.appendChild(tip);
+  const svg = box.querySelector('svg'), cx = svg.querySelector('#cx');
+  svg.onpointermove = e => {
+    const r = svg.getBoundingClientRect(), px = e.clientX - r.left; if (px < m.l || px > W - m.r) { tip.hidden = true; cx.setAttribute('visibility', 'hidden'); return; }
+    const v = lo + (px - m.l) / (W - m.l - m.r) * (hi - lo), frac = q => { const i = q.findIndex(t => t >= v); return i < 0 ? 1 : i / 200; };
+    cx.setAttribute('x1', px); cx.setAttribute('x2', px); cx.setAttribute('visibility', 'visible');
+    tip.hidden = false; tip.style.left = Math.min(px + 12, W - 170) + 'px'; tip.style.top = '12px';
+    tip.innerHTML = `≤ ${f0(v)} µs<br><i class="sw" style="background:var(--src)"></i>source ${(frac(qs) * 100).toFixed(0)} %<br><i class="sw" style="background:var(--pip)"></i>pip ${(frac(qp) * 100).toFixed(0)} %`;
+  };
+  svg.onpointerleave = () => { tip.hidden = true; cx.setAttribute('visibility', 'hidden'); };
+}
+$('ecdf-note').textContent = `Curves to the right are slower. Hover to read the share of ticks finishing within a given time.`;
+
+// time series
+const tsb = $('ts');
+function drawT() {
+  const W = tsb.clientWidth, H = tsb.clientHeight, m = {l: 44, r: 14, t: 10, b: 34};
+  const a = D['source|free'].reach_solve, b = D['pip|free'].reach_solve, n = a.length;
+  const all = a.concat(b).slice().sort((p, q) => p - q), hi = all[Math.floor(all.length * .995)] * 1.1, lo = 0;
+  const x = i => m.l + i / (n - 1) * (W - m.l - m.r), y = v => H - m.b - Math.min(v, hi) / hi * (H - m.t - m.b);
+  const bin = Math.max(1, Math.round(n / (W - m.l - m.r) * 2));
+  const line = s => { let d = ''; for (let i = 0; i < n; i += bin) { const sl = s.slice(i, i + bin), v = sl.reduce((p, q) => p + q, 0) / sl.length; d += `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`; } return d; };
+  const step = hi > 1500 ? 500 : hi > 600 ? 200 : 100;
+  let gy = ''; for (let v = 0; v <= hi; v += step) gy += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(v)}" y2="${y(v)}" stroke="var(--rule)"/><text x="${m.l - 6}" y="${y(v) + 4}" text-anchor="end">${v}</text>`;
+  let gx = ''; for (let s = 0; s <= n / 100; s += 3) gx += `<text x="${x(s * 100)}" y="${H - m.b + 18}" text-anchor="middle">${s} s</text>`;
+  tsb.innerHTML = `<svg>${gy}${gx}<path d="${line(a)}" fill="none" stroke="var(--src)" stroke-width="1.5"/><path d="${line(b)}" fill="none" stroke="var(--pip)" stroke-width="1.5"/>` +
+    `<text x="${W - m.r}" y="${m.t + 12}" text-anchor="end">µs, ${bin}-tick mean</text></svg>`;
+}
+new ResizeObserver(drawE).observe(box);
+new ResizeObserver(drawT).observe(tsb);
+
+// scenario table
+const SC = [['hold', 'hold (no input)'], ['reach', 'reach (step targets)'], ['circle', 'circle (streaming)'], ['self_collision', 'self-collision'], ['obstacle', 'external obstacle'], ['base_drive', 'base + arms'], ['ALL', 'all scenarios']];
+const cell = (lab, sc, p) => { const v = st[lab + '|qpOASES|free'][sc][p]; return `<td class="num">${f0(v.median)} <span class="note">[${f0(v.p99)}]</span></td>`; };
+const rcell = (sc, p) => { const r = R[sc][p]; return `<td class="num ${r.ci95[0] > 1 ? 'worse' : r.ci95[1] < 1 ? 'ok' : ''}">${r.ratio.toFixed(3)} <span class="note">(${r.ci95[0].toFixed(3)}–${r.ci95[1].toFixed(3)})</span></td>`; };
+$('sc-table').innerHTML = `<thead><tr><th>scenario</th><th>solve src</th><th>solve pip</th><th>solve ratio</th><th>tick src</th><th>tick pip</th><th>tick ratio</th><th>p</th></tr></thead><tbody>` +
+  SC.map(([k, l]) => `<tr${k === 'ALL' ? ' style="font-weight:600"' : ''}><td>${l}</td>${cell('source', k, 'solve')}${cell('pip', k, 'solve')}${rcell(k, 'solve')}${cell('source', k, 'total')}${cell('pip', k, 'total')}${rcell(k, 'total')}<td class="num">${R[k].total.p_perm < 1e-3 ? '&lt;0.001' : R[k].total.p_perm.toFixed(3)}</td></tr>`).join('') + '</tbody>';
+
+// back-ends
+const BE = S.backends_summary || [];
+$('be-sub').textContent = X.be_note || '';
+$('be-table').innerHTML = `<thead><tr><th>back-end</th><th>runs</th><th>solve src</th><th>solve pip</th><th>solve ratio</th><th>tick src</th><th>tick pip</th><th>tick ratio</th><th>fits 10 ms?</th><th>solver fails</th></tr></thead><tbody>` +
+  BE.map(b => `<tr><td>${esc(b.backend)}</td><td class="num">${b.runs[0]} + ${b.runs[1]}</td><td class="num">${f0(b.solve[0])}</td><td class="num">${f0(b.solve[1])}</td>` +
+    `<td class="num ${b.solve_ci[0] > 1 ? 'worse' : b.solve_ci[1] < 1 ? 'ok' : ''}">${b.solve_ratio.toFixed(3)} <span class="note">(${b.solve_ci[0].toFixed(2)}–${b.solve_ci[1].toFixed(2)})</span></td>` +
+    `<td class="num">${f0(b.tick[0])}</td><td class="num">${f0(b.tick[1])}</td>` +
+    `<td class="num ${b.tick_ci[0] > 1 ? 'worse' : b.tick_ci[1] < 1 ? 'ok' : ''}">${b.tick_ratio.toFixed(3)} <span class="note">(${b.tick_ci[0].toFixed(2)}–${b.tick_ci[1].toFixed(2)})</span></td>` +
+    `<td>${b.p99_tick[1] < 10000 ? 'yes' : 'no'} <span class="note">(p99 ${(b.p99_tick[1] / 1000).toFixed(1)} ms)</span></td><td class="num">${b.fails[0]} / ${b.fails[1]}</td></tr>`).join('') + '</tbody>';
+
+// why + method + extras (prose comes from X)
+$('why').innerHTML = X.why;
+$('method').innerHTML = X.method.map(t => `<li>${t}</li>`).join('');
+$('extra').innerHTML = X.extra || '';
+}
+</script>

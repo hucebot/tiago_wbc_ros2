@@ -43,8 +43,6 @@ from std_msgs.msg import Bool, String
 from std_srvs.srv import SetBool
 from tf2_ros import TransformBroadcaster
 from visualization_msgs.msg import Marker, MarkerArray
-from xbot2_interface import pyaffine3, pyxbot2_collision
-from xbot2_interface import pyxbot2_interface as xbi
 
 try:
     from pyopensot.tasks.velocity import Gaze
@@ -53,9 +51,9 @@ try:
 except ImportError:  # older pyopensot builds
     _HAS_GAZE = False
 
-from pyopensot_collision.constraints.velocity import CollisionAvoidance
 
 from tiago_control_node.homing import HomingInterpolator
+from tiago_control_node.sot_compat import CollisionAvoidance, pyaffine3, pyxbot2_collision, xbi
 from tiago_control_node.utils import (
     EPS_REGULARISATION,
     ObstacleData,

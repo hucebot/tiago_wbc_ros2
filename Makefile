@@ -1,4 +1,4 @@
-.PHONY: tiago tiago-pro dev shell deploy down xhost build-deploy push-deploy
+.PHONY: tiago tiago-pro dev shell deploy down xhost build-deploy push-deploy build-pip tiago-pro-pip tiago-pip dev-pip benchmark
 
 # Extract variables from .env file
 include .env
@@ -58,6 +58,29 @@ deploy: xhost
 build-deploy:
 	@echo "Building production image: $(IMAGE_NAME)"
 	docker build --target dep -t $(IMAGE_NAME) -f .ci/Dockerfile .
+
+# ---------------------------------------------------------
+# PIP VARIANT: OpenSoT from PyPI (pip install pyopensot) instead of the
+# source-built base image. Same ./src, same launch. See .ci/Dockerfile.pip.
+# ---------------------------------------------------------
+PIP_IMAGE = tiago_wbc_ros2:pip
+
+build-pip:
+	@echo "Building pip-OpenSoT image: $(PIP_IMAGE)"
+	docker build --target dep -t $(PIP_IMAGE) -f .ci/Dockerfile.pip .
+
+tiago-pro-pip: xhost
+	TAG=pip ROBOT_MODEL=pro docker compose up opensot_deploy
+
+tiago-pip: xhost
+	TAG=pip ROBOT_MODEL=dual docker compose up opensot_deploy
+
+dev-pip:
+	$(MAKE) dev DEV_IMAGE=$(PIP_IMAGE)
+
+# Source-built vs pip OpenSoT QP benchmark (needs both images built).
+benchmark:
+	benchmark/run_benchmark.sh && benchmark/analyze.sh
 
 # Pushes the production image to the registry
 push-deploy:

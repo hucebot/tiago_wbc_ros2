@@ -17,7 +17,6 @@ from control_msgs.msg import JointTrajectoryControllerState
 from geometry_msgs.msg import Point, PoseStamped, TransformStamped, Twist
 from pyopensot.constraints.velocity import JointLimits, VelocityLimits
 from pyopensot.tasks.velocity import Cartesian, Manipulability, Postural
-from pyopensot_collision.constraints.velocity import CollisionAvoidance
 
 try:
     from pyopensot.tasks.velocity import Gaze
@@ -37,10 +36,9 @@ from std_msgs.msg import Bool, String
 from std_srvs.srv import SetBool
 from tf2_ros import TransformBroadcaster
 from visualization_msgs.msg import Marker, MarkerArray
-from xbot2_interface import pyaffine3, pyxbot2_collision
-from xbot2_interface import pyxbot2_interface as xbi
 
 from tiago_control_node.homing import HomingInterpolator
+from tiago_control_node.sot_compat import CollisionAvoidance, pyaffine3, pyxbot2_collision, xbi
 from tiago_control_node.utils import (
     EPS_REGULARISATION,
     ObstacleData,
@@ -428,11 +426,9 @@ def setup_opensot_stack(model: xbi.ModelInterface2, node: TiagoOpenSoTNode):
     # All arm and gripper links (including fingers)
     env_links = {
         link
-        for link in [
-            f"arm_left_{i}_link" for i in range(1, 8)
-        ] + [
-            f"arm_right_{i}_link" for i in range(1, 8)
-        ] + [
+        for link in [f"arm_left_{i}_link" for i in range(1, 8)]
+        + [f"arm_right_{i}_link" for i in range(1, 8)]
+        + [
             "gripper_left_base_link",
             "gripper_left_base_finger_left_link",
             "gripper_left_base_finger_right_link",

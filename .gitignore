@@ -235,3 +235,9 @@ TODO.md
 build
 install
 log
+# benchmark raw results (regenerate with `make benchmark`)
+benchmark/results/*.npz
+benchmark/results/run.log
+benchmark/results/previous_*/
+benchmark/results/email/
+benchmark/results/summary_lines.txt
