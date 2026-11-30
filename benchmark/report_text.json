@@ -7,7 +7,8 @@
     "Each tick is timed in phases (model.update, references, stack.update, solve, sum) with <code>perf_counter_ns</code>, GC off. The first 10 ticks of each scenario count as cold start.",
     "Every run is a fresh container pinned to one P-core (i9-13900H, CPU 4), on AC power. The images alternate order every run (A B, B A, …) to cancel drift.",
     "qpOASES: 15 runs per image of 4,100 ticks, plus 2 paced at 100 Hz like the node. Statistics: medians, a hierarchical bootstrap CI that resamples runs and then ticks, and a permutation test on per-run medians.",
-    "Equivalence: both builds give the same joint trajectory to ≤ 4e-13 in every scenario."
+    "Equivalence: both builds give the same joint trajectory to ≤ 4e-13 in every scenario.",
+    "Both images are compared as deployed. The source image's entrypoint puts the system numpy 1.21.5 / scipy 1.8.0 ahead of its venv's numpy 1.26.4; the pip image runs numpy 1.26.4 / scipy 1.11.4. Images, digests and repo commits are listed in benchmark/README.md on branch feature/pip-opensot."
   ],
   "extra": ""
 }
