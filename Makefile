@@ -1,4 +1,4 @@
-.PHONY: tiago tiago-pro tiago-robot tiago-pro-robot require-robot-ip dev dev-robot shell deploy down xhost build-deploy build-dev benchmark
+.PHONY: tiago tiago-pro tiago-robot tiago-pro-robot sim-robot require-robot-ip dev dev-robot shell deploy down xhost build-deploy build-dev benchmark
 
 # Optional .env with your robot settings (ROBOT_IP, ROBOT_USER, ROS_DOMAIN_ID): see .env.template.
 -include .env
@@ -75,6 +75,14 @@ tiago-robot: xhost require-robot-ip
 
 tiago-pro-robot: xhost require-robot-ip
 	ROBOT_MODEL=pro docker compose up opensot_deploy
+
+# The whole chain without hardware: solver + RViz + ros_control_bridge + a fake robot
+# (local only). Enable the bridge like on the robot:
+#   make shell SHELL_CONTAINER=opensot_sim_instance
+#   ros2 service call /ros_control_bridge/send_commands std_srvs/srv/SetBool "{data: true}"
+sim-robot: xhost
+	ROBOT_IP= docker compose run --rm --name opensot_sim_instance opensot_deploy \
+		ros2 launch tiago_control_node sim_robot.launch.py robot_model:=$(ROBOT_MODEL)
 
 # Local run of ROBOT_MODEL (default pro).
 deploy: xhost

@@ -162,6 +162,36 @@ runs `colcon build` + `colcon test` on every push / PR.
   home_position/<name>  ─►  /<ns>/opensot/home_cmd  ─►  both nodes (homing handshake)
 ```
 
+### Robot side: `ros_control_bridge`
+
+The solver only publishes a "ghost" robot: `/opensot/joint_states` and
+`/opensot/base_velocity_command`. [`ros_control_bridge`](src/tiago_control_node/tiago_control_node/ros_control_bridge.py)
+runs **on the robot** and turns the ghost into commands for the robot's
+ros2_control controllers:
+
+| from | to |
+|---|---|
+| `/opensot/joint_states` | `JointTrajectory` on `/{arm_left,arm_right,head,torso}_controller/joint_trajectory` |
+| `/opensot/base_velocity_command` | the mobile base. The topic and type are auto-detected: `Twist` on `mobile_base_controller/cmd_vel_unstamped` on PAL Alum (Humble), `TwistStamped` on `.../cmd_vel` on Cadmium and later |
+
+Safety:
+- **Starts with sending off.** Enable it with
+  `ros2 service call /ros_control_bridge/send_commands std_srvs/srv/SetBool "{data: true}"`
+  after checking in RViz that the ghost matches the robot.
+- **Jump guard.** After every enable it refuses to forward while any commanded joint
+  is more than `max_jump` (0.3 rad) from `/joint_states`.
+- **Emergency stop.** `ros_control_bridge/emergency` (`Bool`) or wrist F/T over the
+  limits stops sending, deactivates the motion controllers and zeroes the base.
+- **Restart.** `ros_control_bridge/restart` (`Bool`) re-activates the controllers,
+  holds the real pose, resets the solver (`/streamdeck/reset_config`) and resumes
+  only after the solver's `reset_complete`.
+- **Base watchdog.** The base gets a zero twist if the solver stops sending base
+  commands for 0.1 s.
+
+**Without hardware:** `make sim-robot` / `pixi run sim-robot` runs the solver, RViz,
+the bridge and a fake robot (`fake_robot`: fake controllers, `/joint_states`,
+`switch_controller`). It exercises the whole chain, start-up sync included.
+
 ### `cartesian_interface_node` is a multiplexer
 
 It is the single writer of the solver's Cartesian/base targets. At any moment it

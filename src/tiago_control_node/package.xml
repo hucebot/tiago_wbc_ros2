@@ -19,6 +19,7 @@
   <depend>visualization_msgs</depend>
   <depend>control_msgs</depend>
   <depend>trajectory_msgs</depend>
+  <depend>controller_manager_msgs</depend>
   <depend>interactive_markers</depend>
   <depend>python3-numpy</depend>
   <depend>python3-scipy</depend>

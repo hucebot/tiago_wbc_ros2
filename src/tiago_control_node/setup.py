@@ -36,6 +36,10 @@ setup(
             "tiago_opensot_node = tiago_control_node.wbc_node:main_dual",
             "cartesian_interface_node = tiago_control_node.cartesian_interface_node:main",
             "dummy_obstacles = tiago_control_node.dummy_obstacles:main",
+            # robot side: WBC output -> ros2_control controllers (runs on the robot)
+            "ros_control_bridge = tiago_control_node.ros_control_bridge:main",
+            # stand-in for the robot's controllers (sim_robot.launch.py)
+            "fake_robot = tiago_control_node.fake_robot:main",
         ],
     },
 )

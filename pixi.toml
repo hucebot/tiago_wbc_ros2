@@ -91,6 +91,11 @@ description = "TIAGo++ demo, local only"
 cmd = "scripts/wbc_run.sh ros2 launch tiago_control_node bringup.launch.py robot_model:=dual"
 depends-on = ["build"]
 
+[tasks.sim-robot]
+description = "Solver + RViz + ros_control_bridge + fake robot (the whole chain, no hardware)"
+cmd = "scripts/wbc_run.sh ros2 launch tiago_control_node sim_robot.launch.py robot_model:=pro"
+depends-on = ["build"]
+
 [tasks.shell]
 description = "Shell with the ROS + DDS env (local)"
 cmd = "scripts/wbc_run.sh bash"
