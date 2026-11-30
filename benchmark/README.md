@@ -1,17 +1,29 @@
 # OpenSoT benchmark: pip wheels vs source build
 
 Compares the TIAGo Pro whole-body QP when OpenSoT is installed from PyPI
-(`pip install pyopensot`, image `tiago_wbc_ros2:pip` from
-[.ci/Dockerfile.pip](../.ci/Dockerfile.pip)) and when it is built from source
-(the current deploy image `tiago_wbc_ros2:latest`).
+(`pip install pyopensot`) and when it is built from source (the deploy image
+before the migration to pip). The comparison is what moved this repo to the pip
+install; see "Reference run" below for the result.
 
 ## Run it
 
+**Timing of the current stack** (any robot profile, native):
+
 ```bash
-make build-deploy                 # source image  -> tiago_wbc_ros2:latest
-make build-pip                    # pip image     -> tiago_wbc_ros2:pip
+pixi run build
+pixi run bash -c "source install/setup.bash && python benchmark/bench_qp.py --robot pro --out /tmp/bench.npz"
+ROBOT_MODEL=dual benchmark/ros_e2e.sh   # real node over ROS in the Docker image: loop period, tracking, base twist
+```
+
+**The pip-vs-source comparison** (the reference run below) needs the old
+source-built image, which this repo no longer builds. Check out branch
+`feature/pip-opensot` (commit 2e425bc): it has the source Dockerfiles and the
+standalone versions of these scripts, which run on both OpenSoT layouts. Then:
+
+```bash
+make build-deploy                 # there: source image  -> tiago_wbc_ros2:latest
+make build-pip                    # there: pip image     -> tiago_wbc_ros2:pip
 make benchmark                    # run_benchmark.sh + analyze.sh -> results/
-benchmark/ros_e2e.sh              # real node, PoseStamped targets over ROS
 benchmark/profile.sh              # perf, time per shared object (needs host linux-tools)
 python3 benchmark/build_report.py # results/report.html
 ```
