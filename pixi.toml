@@ -1,0 +1,116 @@
+# Native (no Docker) setup: ROS 2 Humble from RoboStack + OpenSoT from PyPI.
+#   pixi run pro            # build if needed, then the local TIAGo Pro demo (RViz)
+#   pixi run dual           # same for TIAGo++
+#   pixi run test           # colcon test
+#   pixi run pro-robot      # against the real robot (ROBOT_IP in .env or the environment)
+# Docker stays the main documented path (see README); both use deps.repos.
+
+[workspace]
+name = "tiago_wbc_ros2"
+version = "0.5.0"
+description = "Whole-body control for TIAGo Pro / TIAGo++ with OpenSoT (ROS 2 Humble)"
+channels = ["robostack-humble", "conda-forge"]
+# The OpenSoT wheels are x86_64-only (manylinux_2_28).
+platforms = ["linux-64"]
+
+[dependencies]
+# pyopensot 5.0.0 wheels need numpy<=1.26.4 (cp310-cp313). Current RoboStack Humble
+# builds are Python 3.14 + numpy 2, so pin Python 3.12 (RoboStack's np2py312 builds
+# accept numpy >=1.23,<3). Relax once upstream ships numpy-2 / cp314 wheels.
+python = "3.12.*"
+numpy = "==1.26.4"
+scipy = ">=1.11"
+pyyaml = "*"
+pytest = "7.*"           # Humble's launch_testing pytest plugin uses hook args removed in pytest 9
+ruff = "==0.2.2"          # same as CI's lint job
+# build tools
+colcon-common-extensions = "*"
+setuptools = "<80"        # colcon --symlink-install needs `setup.py develop --editable`
+vcstool = "*"
+cmake = "3.*"             # PAL packages use old cmake_minimum_required; CMake 4 rejects some
+make = "*"
+pkg-config = "*"
+cxx-compiler = "*"
+c-compiler = "*"
+# ROS 2 Humble
+ros-humble-desktop = "*"
+ros-humble-ament-cmake-auto = "*"
+ros-humble-ament-cmake-python = "*"
+ros-humble-control-msgs = "*"
+ros-humble-controller-manager-msgs = "*"
+ros-humble-rmw-cyclonedds-cpp = "*"
+ros-humble-tf2-geometry-msgs = "*"
+ros-humble-urdfdom-py = "*"
+ros-humble-xacro = "*"
+
+[pypi-dependencies]
+pyopensot = { version = "==5.0.0", extras = ["resources"] }
+
+[activation.env]
+# The pyopensot wheel's extensions link the *system* libstdc++ (manylinux), while
+# RoboStack's rclpy needs the newer conda one (CXXABI_1.3.15). Whichever loads
+# first wins, so `import pyopensot` before `import rclpy` would break rclpy.
+# Preloading the conda libstdc++ (backward compatible) fixes both orders.
+LD_PRELOAD = "$CONDA_PREFIX/lib/libstdc++.so.6"
+
+[tasks.deps]
+description = "Clone the pinned source dependencies (deps.repos) into deps/src"
+cmd = "mkdir -p deps/src && vcs import --input deps.repos deps/src"
+inputs = ["deps.repos"]
+outputs = ["deps/src/*/package.xml", "deps/src/*/*/package.xml"]
+
+[tasks.build]
+description = "colcon build of tiago_control_node + the robot description packages"
+cmd = """colcon build --symlink-install --base-paths src deps/src \
+  --packages-up-to tiago_control_node tiago_dual_cartesio_config \
+    tiago_pro_description tiago_pro_head_description omni_base_description \
+    pal_sea_arm_description pal_pro_gripper_description pal_urdf_utils \
+    tiago_description tiago_dual_description pmb2_description pal_gripper_description \
+  --cmake-args -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF"""
+depends-on = ["deps"]
+inputs = ["src/**", "deps.repos"]
+outputs = ["install/setup.bash"]
+
+[tasks.test]
+description = "Run the package tests (needs a build)"
+cmd = "scripts/wbc_run.sh bash -c 'colcon test --packages-select tiago_control_node --event-handlers console_direct+ && colcon test-result --verbose'"
+depends-on = ["build"]
+
+[tasks.lint]
+description = "ruff, same as CI"
+cmd = "ruff check . && ruff format --check ."
+
+# --- run (local: loopback DDS only) ---
+[tasks.pro]
+description = "TIAGo Pro demo, local only"
+cmd = "scripts/wbc_run.sh ros2 launch tiago_control_node bringup.launch.py robot_model:=pro"
+depends-on = ["build"]
+
+[tasks.dual]
+description = "TIAGo++ demo, local only"
+cmd = "scripts/wbc_run.sh ros2 launch tiago_control_node bringup.launch.py robot_model:=dual"
+depends-on = ["build"]
+
+[tasks.sim-robot]
+description = "Solver + RViz + ros_control_bridge + fake robot (the whole chain, no hardware)"
+cmd = "scripts/wbc_run.sh ros2 launch tiago_control_node sim_robot.launch.py robot_model:=pro"
+depends-on = ["build"]
+
+[tasks.shell]
+description = "Shell with the ROS + DDS env (local)"
+cmd = "scripts/wbc_run.sh bash"
+
+# --- run against the real robot (ROBOT_IP / ROS_DOMAIN_ID from .env or env) ---
+[tasks.pro-robot]
+description = "TIAGo Pro WBC talking to the robot at ROBOT_IP"
+cmd = "scripts/wbc_run.sh --robot ros2 launch tiago_control_node bringup.launch.py robot_model:=pro"
+depends-on = ["build"]
+
+[tasks.dual-robot]
+description = "TIAGo++ WBC talking to the robot at ROBOT_IP"
+cmd = "scripts/wbc_run.sh --robot ros2 launch tiago_control_node bringup.launch.py robot_model:=dual"
+depends-on = ["build"]
+
+[tasks.shell-robot]
+description = "Shell with the ROS + DDS env pointed at ROBOT_IP"
+cmd = "scripts/wbc_run.sh --robot bash"

@@ -7,7 +7,6 @@
   <maintainer email="dionis.totsila@inria.fr">Dionis Totsila</maintainer>
   <license>BSD-3-Clause</license>
 
-  <buildtool_depend>ament_python</buildtool_depend>
 
   <depend>rclpy</depend>
   <depend>std_msgs</depend>
@@ -20,14 +19,15 @@
   <depend>visualization_msgs</depend>
   <depend>control_msgs</depend>
   <depend>trajectory_msgs</depend>
+  <depend>controller_manager_msgs</depend>
   <depend>interactive_markers</depend>
   <depend>python3-numpy</depend>
   <depend>python3-scipy</depend>
-  <depend>python3-urdfdom-py</depend>
+  <depend>urdfdom_py</depend>
   <depend>python3-yaml</depend>
 
-  <!-- Runtime-only, not on rosdep: pyopensot, pyopensot_collision, xbot2_interface.
-       These come from the prebuilt image (see .ci/Dockerfile / .ci/Dockerfile.base). -->
+  <!-- Not on rosdep: OpenSoT comes from PyPI (`pip install pyopensot`, which also
+       provides opensot_model_interface). Installed by .ci/Dockerfile and by pixi.toml. -->
 
   <test_depend>python3-pytest</test_depend>
 

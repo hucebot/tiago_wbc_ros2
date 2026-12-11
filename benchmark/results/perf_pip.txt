@@ -1,0 +1,68 @@
+### by DSO
+    21.49%  libOpenSoT.so                                      
+    14.98%  libOpenSotBackEndQPOases.so                        
+    13.97%  libpinocchio_default-dda99ce2.so.3.9.0             
+    12.45%  libmodelinterface2_pin.so                          
+    10.63%  python3.10                                         
+     7.78%  _multiarray_umath.cpython-310-x86_64-linux-gnu.so  
+     5.50%  libc.so.6                                          
+     4.16%  libxbot2_interface_collision-772e609f.so.1.1       
+     1.91%  libm.so.6                                          
+     1.24%  libxbot2_interface.so.1.1                          
+     1.14%  [kernel.kallsyms]                                  
+     0.82%  libxbot2_interface-9ca3b1f3.so.1.1                 
+     0.76%  libcoal-3357801d.so                                
+     0.75%  pyopensot_collision.cpython-310-x86_64-linux-gnu.so
+     0.63%  libstdc++.so.6.0.30                                
+     0.44%  [vdso]                                             
+     0.36%  libz.so.1.2.11                                     
+     0.24%  ld-linux-x86-64.so.2                               
+     0.22%  _pyopensot.cpython-310-x86_64-linux-gnu.so         
+     0.17%  pyxbot2_interface.cpython-310-x86_64-linux-gnu.so  
+     0.13%  pyaffine3.cpython-310-x86_64-linux-gnu.so          
+     0.08%  libopenblas64_p-r0-0cf96a72.3.23.dev.so            
+     0.08%  libtinyxml2-2553c056.so.9.0.0                      
+     0.03%  liburdfdom_model-061915ba.so.4.0                   
+     0.02%  _rotation.cpython-310-x86_64-linux-gnu.so          
+
+### by DSO,symbol (top 40)
+     4.17%  libOpenSoT.so                                        [.] OpenSoT::constraints::Aggregated::generateAll()
+     4.16%  libOpenSotBackEndQPOases.so                          [.] dgemm_
+     2.83%  python3.10                                           [.] _PyEval_EvalFrameDefault
+     2.62%  libpinocchio_default-dda99ce2.so.3.9.0               [.] void pinocchio::MotionDense<pinocchio::MotionTpl<double, 0> >::se3ActionInverse_impl<double, 0, pinocchio::MotionTpl<double, 0> >(pinocchio::SE3Tpl<double, 0> const&, pinocchio::MotionDense<pinocchio::MotionTpl<double, 0> >&) const
+     2.61%  libpinocchio_default-dda99ce2.so.3.9.0               [.] pinocchio::SE3Tpl<double, 0>::SE3Tpl<Eigen::Product<Eigen::Matrix<double, 3, 3, 0, 3, 3>, Eigen::Matrix<double, 3, 3, 0, 3, 3>, 0>, Eigen::CwiseBinaryOp<Eigen::internal::scalar_sum_op<double, double>, Eigen::Matrix<double, 3, 1, 0, 3, 1> const, Eigen::Product<Eigen::Matrix<double, 3, 3, 0, 3, 3>, Eigen::Matrix<double, 3, 1, 0, 3, 1>, 0> const> >(Eigen::MatrixBase<Eigen::Product<Eigen::Matrix<double, 3, 3, 0, 3, 3>, Eigen::Matrix<double, 3, 3, 0, 3, 3>, 0> > const&, Eigen::MatrixBase<Eigen::CwiseBinaryOp<Eigen::internal::scalar_sum_op<double, double>, Eigen::Matrix<double, 3, 1, 0, 3, 1> const, Eigen::Product<Eigen::Matrix<double, 3, 3, 0, 3, 3>, Eigen::Matrix<double, 3, 1, 0, 3, 1>, 0> const> > const&)
+     2.44%  libpinocchio_default-dda99ce2.so.3.9.0               [.] void pinocchio::impl::ForwardKinematicSecondStep<double, 0, pinocchio::JointCollectionDefaultTpl, Eigen::Ref<Eigen::Matrix<double, -1, 1, 0, -1, 1> const, 0, Eigen::InnerStride<1> >, Eigen::Ref<Eigen::Matrix<double, -1, 1, 0, -1, 1> const, 0, Eigen::InnerStride<1> >, Eigen::Ref<Eigen::Matrix<double, -1, 1, 0, -1, 1> const, 0, Eigen::InnerStride<1> > >::algo<pinocchio::JointModelRevoluteTpl<double, 0, 2> >(pinocchio::JointModelBase<pinocchio::JointModelRevoluteTpl<double, 0, 2> > const&, pinocchio::JointDataBase<pinocchio::JointModelRevoluteTpl<double, 0, 2>::JointDataDerived>&, pinocchio::ModelTpl<double, 0, pinocchio::JointCollectionDefaultTpl> const&, pinocchio::DataTpl<double, 0, pinocchio::JointCollectionDefaultTpl>&, Eigen::MatrixBase<Eigen::Ref<Eigen::Matrix<double, -1, 1, 0, -1, 1> const, 0, Eigen::InnerStride<1> > > const&, Eigen::MatrixBase<Eigen::Ref<Eigen::Matrix<double, -1, 1, 0, -1, 1> const, 0, Eigen::InnerStride<1> > > const&, Eigen::MatrixBase<Eigen::Ref<Eigen::Matrix<double, -1, 1, 0, -1, 1> const, 0, Eigen::InnerStride<1> > > const&)
+     2.10%  libpinocchio_default-dda99ce2.so.3.9.0               [.] pinocchio::DataTpl<double, 0, pinocchio::JointCollectionDefaultTpl>::Matrix6x const& pinocchio::impl::computeJointJacobians<double, 0, pinocchio::JointCollectionDefaultTpl, Eigen::Ref<Eigen::Matrix<double, -1, 1, 0, -1, 1> const, 0, Eigen::InnerStride<1> > >(pinocchio::ModelTpl<double, 0, pinocchio::JointCollectionDefaultTpl> const&, pinocchio::DataTpl<double, 0, pinocchio::JointCollectionDefaultTpl>&, Eigen::MatrixBase<Eigen::Ref<Eigen::Matrix<double, -1, 1, 0, -1, 1> const, 0, Eigen::InnerStride<1> > > const&)
+     1.88%  libxbot2_interface_collision-772e609f.so.1.1         [.] void XBot::Utils::v2::changeRefPoint<Eigen::Matrix<double, -1, -1, 0, -1, -1> >(Eigen::MatrixBase<Eigen::Matrix<double, -1, -1, 0, -1, -1> >&, Eigen::Matrix<double, 3, 1, 0, 3, 1> const&)
+     1.80%  libm.so.6                                            [.] sincosf32x
+     1.77%  libOpenSoT.so                                        [.] void Eigen::internal::real_2x2_jacobi_svd<Eigen::Matrix<double, 3, 3, 0, 3, 3>, double, long>(Eigen::Matrix<double, 3, 3, 0, 3, 3> const&, long, long, Eigen::JacobiRotation<double>*, Eigen::JacobiRotation<double>*)
+     1.71%  libOpenSoT.so                                        [.] void Eigen::Transform<double, 3, 2, 0>::computeRotationScaling<Eigen::Matrix<double, 3, 3, 0, 3, 3>, Eigen::Matrix<double, 3, 3, 0, 3, 3> >(Eigen::Matrix<double, 3, 3, 0, 3, 3>*, Eigen::Matrix<double, 3, 3, 0, 3, 3>*) const
+     1.69%  libmodelinterface2_pin.so                            [.] 0x0000000000009eba
+     1.37%  libOpenSotBackEndQPOases.so                          [.] qpOASES::QProblem::addConstraint(int, qpOASES::SubjectToStatus, qpOASES::BooleanType, qpOASES::BooleanType)
+     1.22%  libOpenSotBackEndQPOases.so                          [.] qpOASES::DenseMatrix::times(qpOASES::Indexlist const*, qpOASES::Indexlist const*, int, double, double const*, int, double, double*, int, qpOASES::BooleanType) const
+     1.12%  libxbot2_interface_collision-772e609f.so.1.1         [.] XBot::Collision::v2::CollisionModel::getDistanceJacobian(Eigen::Ref<Eigen::Matrix<double, -1, -1, 0, -1, -1>, 0, Eigen::OuterStride<-1> >, bool) const
+     0.97%  libOpenSotBackEndQPOases.so                          [.] OpenSoT::solvers::QPOasesBackEnd::updateConstraints(Eigen::Ref<Eigen::Matrix<double, -1, -1, 0, -1, -1> const, 0, Eigen::OuterStride<-1> > const&, Eigen::Ref<Eigen::Matrix<double, -1, 1, 0, -1, 1> const, 0, Eigen::InnerStride<1> > const&, Eigen::Ref<Eigen::Matrix<double, -1, 1, 0, -1, 1> const, 0, Eigen::InnerStride<1> > const&)
+     0.91%  libmodelinterface2_pin.so                            [.] 0x0000000000009f9b
+     0.88%  libOpenSotBackEndQPOases.so                          [.] OpenSoT::solvers::QPOasesBackEnd::solve()
+     0.82%  libxbot2_interface.so.1.1                            [.] XBot::v2::XBotInterface::getRelativeJacobian(int, int, Eigen::Ref<Eigen::Matrix<double, -1, -1, 0, -1, -1>, 0, Eigen::OuterStride<-1> >) const
+     0.81%  libOpenSoT.so                                        [.] void OpenSoT::utils::MatrixPiler::pile<Eigen::Matrix<double, -1, -1, 0, -1, -1> >(Eigen::MatrixBase<Eigen::Matrix<double, -1, -1, 0, -1, -1> > const&)
+     0.79%  libOpenSotBackEndQPOases.so                          [.] qpOASES::getNorm(double const*, int, int)
+     0.76%  _multiarray_umath.cpython-310-x86_64-linux-gnu.so    [.] ufunc_generic_fastcall
+     0.74%  libpinocchio_default-dda99ce2.so.3.9.0               [.] void pinocchio::impl::ForwardKinematicSecondStep<double, 0, pinocchio::JointCollectionDefaultTpl, Eigen::Ref<Eigen::Matrix<double, -1, 1, 0, -1, 1> const, 0, Eigen::InnerStride<1> >, Eigen::Ref<Eigen::Matrix<double, -1, 1, 0, -1, 1> const, 0, Eigen::InnerStride<1> >, Eigen::Ref<Eigen::Matrix<double, -1, 1, 0, -1, 1> const, 0, Eigen::InnerStride<1> > >::algo<pinocchio::JointModelRevoluteUnboundedTpl<double, 0, 2> >(pinocchio::JointModelBase<pinocchio::JointModelRevoluteUnboundedTpl<double, 0, 2> > const&, pinocchio::JointDataBase<pinocchio::JointModelRevoluteUnboundedTpl<double, 0, 2>::JointDataDerived>&, pinocchio::ModelTpl<double, 0, pinocchio::JointCollectionDefaultTpl> const&, pinocchio::DataTpl<double, 0, pinocchio::JointCollectionDefaultTpl>&, Eigen::MatrixBase<Eigen::Ref<Eigen::Matrix<double, -1, 1, 0, -1, 1> const, 0, Eigen::InnerStride<1> > > const&, Eigen::MatrixBase<Eigen::Ref<Eigen::Matrix<double, -1, 1, 0, -1, 1> const, 0, Eigen::InnerStride<1> > > const&, Eigen::MatrixBase<Eigen::Ref<Eigen::Matrix<double, -1, 1, 0, -1, 1> const, 0, Eigen::InnerStride<1> > > const&)
+     0.73%  _multiarray_umath.cpython-310-x86_64-linux-gnu.so    [.] PyArray_NewFromDescr_int
+     0.71%  libmodelinterface2_pin.so                            [.] 0x000000000001fed9
+     0.65%  libpinocchio_default-dda99ce2.so.3.9.0               [.] void pinocchio::impl::ForwardKinematicSecondStep<double, 0, pinocchio::JointCollectionDefaultTpl, Eigen::Ref<Eigen::Matrix<double, -1, 1, 0, -1, 1> const, 0, Eigen::InnerStride<1> >, Eigen::Ref<Eigen::Matrix<double, -1, 1, 0, -1, 1> const, 0, Eigen::InnerStride<1> >, Eigen::Ref<Eigen::Matrix<double, -1, 1, 0, -1, 1> const, 0, Eigen::InnerStride<1> > >::algo<pinocchio::JointModelRevoluteUnalignedTpl<double, 0> >(pinocchio::JointModelBase<pinocchio::JointModelRevoluteUnalignedTpl<double, 0> > const&, pinocchio::JointDataBase<pinocchio::JointModelRevoluteUnalignedTpl<double, 0>::JointDataDerived>&, pinocchio::ModelTpl<double, 0, pinocchio::JointCollectionDefaultTpl> const&, pinocchio::DataTpl<double, 0, pinocchio::JointCollectionDefaultTpl>&, Eigen::MatrixBase<Eigen::Ref<Eigen::Matrix<double, -1, 1, 0, -1, 1> const, 0, Eigen::InnerStride<1> > > const&, Eigen::MatrixBase<Eigen::Ref<Eigen::Matrix<double, -1, 1, 0, -1, 1> const, 0, Eigen::InnerStride<1> > > const&, Eigen::MatrixBase<Eigen::Ref<Eigen::Matrix<double, -1, 1, 0, -1, 1> const, 0, Eigen::InnerStride<1> > > const&)
+     0.63%  libpinocchio_default-dda99ce2.so.3.9.0               [.] void Eigen::internal::call_dense_assignment_loop<Eigen::Matrix<double, 3, 3, 0, 3, 3>, Eigen::Matrix<double, 3, 3, 0, 3, 3>, Eigen::internal::assign_op<double, double> >(Eigen::Matrix<double, 3, 3, 0, 3, 3>&, Eigen::Matrix<double, 3, 3, 0, 3, 3> const&, Eigen::internal::assign_op<double, double> const&)
+     0.62%  libOpenSotBackEndQPOases.so                          [.] qpOASES::QProblem::performStep(double const*, double const*, double const*, double const*, double const*, double const*, double const*, double const*, double const*, int&, qpOASES::SubjectToStatus&, qpOASES::BooleanType&)
+     0.62%  python3.10                                           [.] _PyObject_GenericGetAttrWithDict
+     0.60%  libOpenSoT.so                                        [.] Eigen::internal::partial_lu_impl<double, 1, int, -1>::unblocked_lu(Eigen::Ref<Eigen::Matrix<double, -1, -1, 1, -1, -1>, 0, Eigen::OuterStride<-1> >&, int*, int&)
+     0.60%  libc.so.6                                            [.] malloc
+     0.56%  libOpenSotBackEndQPOases.so                          [.] qpOASES::SQProblem::setupNewAuxiliaryQP(qpOASES::SymmetricMatrix*, qpOASES::Matrix*, double const*, double const*, double const*, double const*)
+     0.56%  libOpenSotBackEndQPOases.so                          [.] qpOASES::Indexlist::removeNumber(int)
+     0.49%  libc.so.6                                            [.] 0x00000000001a110a
+     0.49%  libOpenSotBackEndQPOases.so                          [.] qpOASES::SymDenseMat::bilinear(qpOASES::Indexlist const*, int, double const*, int, double*, int) const
+     0.47%  libc.so.6                                            [.] cfree
+     0.43%  libmodelinterface2_pin.so                            [.] 0x0000000000009fad
+     0.41%  libOpenSoT.so                                        [.] cartesian_utils::computeCartesianError(Eigen::Transform<double, 3, 2, 0> const&, Eigen::Transform<double, 3, 2, 0> const&, Eigen::Matrix<double, 3, 1, 0, 3, 1>&, Eigen::Matrix<double, 3, 1, 0, 3, 1>&)
+     0.37%  libpinocchio_default-dda99ce2.so.3.9.0               [.] _ZNKR5boost7variantIN9pinocchio21JointModelRevoluteTplIdLi0ELi0EEEJNS2_IdLi0ELi1EEENS2_IdLi0ELi2EEENS1_22JointModelFreeFlyerTplIdLi0EEENS1_19JointModelPlanarTplIdLi0EEENS1_30JointModelRevoluteUnalignedTplIdLi0EEENS1_22JointModelSphericalTplIdLi0EEENS1_25JointModelSphericalZYXTplIdLi0EEENS1_22JointModelEllipsoidTplIdLi0EEENS1_22JointModelPrismaticTplIdLi0ELi0EEENSI_IdLi0ELi1EEENSI_IdLi0ELi2EEENS1_31JointModelPrismaticUnalignedTplIdLi0EEENS1_24JointModelTranslationTplIdLi0EEENS1_30JointModelRevoluteUnboundedTplIdLi0ELi0EEENSQ_IdLi0ELi1EEENSQ_IdLi0ELi2EEENS1_39JointModelRevoluteUnboundedUnalignedTplIdLi0EEENS1_20JointModelHelicalTplIdLi0ELi0EEENSW_IdLi0ELi1EEENSW_IdLi0ELi2EEENS1_29JointModelHelicalUnalignedTplIdLi0EEENS1_22JointModelUniversalTplIdLi0EEENS_17recursive_wrapperINS1_22JointModelCompositeTplIdLi0ENS1_25JointCollectionDefaultTplEEEEENS14_INS1_18JointModelMimicTplIdLi0ES16_EEEEEE13apply_visitorINS1_6fusion21JointUnaryVisitorBaseINS1_4impl26ForwardKinematicSecondStepIdLi0ES16_N5Eigen3RefIKNS1I_6MatrixIdLin1ELi1ELi0ELin1ELi1EEELi0ENS1I_11InnerStrideILi1EEEEES1P_S1P_EEvE27InternalVisitorModelAndDataINS1_13JointModelTplIdLi0ES16_EENS_6fusion6vectorIJRKNS1_8ModelTplIdLi0ES16_EERNS1_7DataTplIdLi0ES16_EERKS1P_S25_S25_EEEEEEENT_11result_typeERS28_
+     0.37%  python3.10                                           [.] PyObject_Malloc

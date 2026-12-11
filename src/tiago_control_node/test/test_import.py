@@ -11,7 +11,7 @@ Two layers:
   need **no dependencies at all** (they work on the AST), so they run in any CI,
   container or not.
 * :func:`test_modules_import` actually imports every module; it is skipped
-  per-module when a genuinely external runtime dep (pyopensot, xbot2_interface,
+  per-module when a genuinely external runtime dep (pyopensot, opensot_model_interface,
   rclpy, ...) is not installed, but still fails on a real breakage inside the
   package.
 """
@@ -34,16 +34,30 @@ def _module_path(modname: str) -> Path:
 
 
 def _toplevel_names(tree: ast.Module) -> set:
+    """Names bound at module level, including inside top-level try/if blocks."""
     names = set()
-    for node in tree.body:
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
-            names.add(node.name)
-        elif isinstance(node, ast.Assign):
-            names.update(t.id for t in node.targets if isinstance(t, ast.Name))
-        elif isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name):
-            names.add(node.target.id)
-        elif isinstance(node, (ast.Import, ast.ImportFrom)):
-            names.update(a.asname or a.name.split(".")[0] for a in node.names)
+
+    def visit(body):
+        for node in body:
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                names.add(node.name)
+            elif isinstance(node, ast.Assign):
+                names.update(t.id for t in node.targets if isinstance(t, ast.Name))
+            elif isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name):
+                names.add(node.target.id)
+            elif isinstance(node, (ast.Import, ast.ImportFrom)):
+                names.update(a.asname or a.name.split(".")[0] for a in node.names)
+            elif isinstance(node, ast.Try):
+                visit(node.body)
+                visit(node.orelse)
+                visit(node.finalbody)
+                for handler in node.handlers:
+                    visit(handler.body)
+            elif isinstance(node, ast.If):
+                visit(node.body)
+                visit(node.orelse)
+
+    visit(tree.body)
     return names
 
 

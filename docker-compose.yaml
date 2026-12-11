@@ -11,10 +11,14 @@ x-shared-config: &shared-config
   pid: host
   environment:
     - DISPLAY=${DISPLAY}
-    - ROS_DOMAIN_ID=2
     - RMW_IMPLEMENTATION=rmw_cyclonedds_cpp
-    - DDS_ENV=${DDS_ENV:-local}
-    # CYCLONEDDS_URI is set by .ci/entrypoint.sh from DDS_ENV (single owner).
+    # DDS: local unless ROBOT_IP is set (the Makefile's *-robot targets set it).
+    # The entrypoint generates the CycloneDDS config from these (scripts/dds_env.sh).
+    - ROS_DOMAIN_ID=${ROS_DOMAIN_ID:-2}
+    - ROBOT_IP=${ROBOT_IP:-}
+    - DDS_IFACE=${DDS_IFACE:-}
+    - DDS_PEERS=${DDS_PEERS:-}
+    - CYCLONEDDS_URI=${CYCLONEDDS_URI:-}
 
 services:
   # DEPLOYMENT SERVICE (Uses Image)

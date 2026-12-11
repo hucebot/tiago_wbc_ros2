@@ -1,12 +1,12 @@
-# Parameters are matched by node name. The `/**/` prefix is a namespace wildcard,
-# so these match whatever `namespace` bringup.launch.py pushes the app nodes into
-# (default: /tiago_pro or /tiago). Node names come from the `name=` in the launch:
-#   tiago_pro_opensot_control  -> node_solver_pro   (robot_model:=pro)
-#   tiago_opensot_control      -> node_solver_dual  (robot_model:=dual)
-#   cartesian_interface_node   -> node_cartesian_interface
+# Tunables, matched by node name. The `/**/` prefix is a namespace wildcard, so
+# these match whatever `namespace` bringup.launch.py pushes the app nodes into.
+# Node names come from config/robots.yaml (`node_name`):
+#   tiago_pro_opensot_control  -> robot_model:=pro
+#   tiago_opensot_control      -> robot_model:=dual
+#   cartesian_interface_node   -> both
 #
-# Values here are seeded from the nodes' in-code defaults, so this file is the
-# live tuning surface without changing current behavior.
+# Robot-specific data (frames, collision model, controllers, grippers) lives in
+# config/robots.yaml, not here.
 
 /**/tiago_pro_opensot_control:
   ros__parameters:
@@ -22,19 +22,7 @@
       base: 0.1
       gaze: 0.3
 
-    frames:
-      world: "world"
-      base_link: "base_link"
-      camera: "head_front_camera_link"
-      left_gripper: "gripper_left_grasping_link"
-      right_gripper: "gripper_right_grasping_link"
-
-    base_frames:
-      right_arm_task: "base_link"
-      left_arm_task: "base_link"
-      base_task: "world"
-
-/**/tiago_opensot_control:      # TIAGo Dual
+/**/tiago_opensot_control:      # TIAGo++
   ros__parameters:
     control_dt: 0.01
     enable_gaze: false
@@ -44,18 +32,6 @@
       gripper_right: 0.1
       postural: 0.08
       base: 0.1
-
-    frames:
-      world: "world"
-      base_link: "base_link"
-      camera: "head_front_camera_link"
-      left_gripper: "gripper_left_grasping_frame"
-      right_gripper: "gripper_right_grasping_frame"
-
-    base_frames:
-      right_arm_task: "base_link"
-      left_arm_task: "base_link"
-      base_task: "world"
 
 /**/cartesian_interface_node:
   ros__parameters:
